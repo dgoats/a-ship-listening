@@ -1,0 +1,283 @@
+{
+ "since": "2026-12-26T05:00:00Z",
+ "updated": "2026-12-26T18:42:52Z",
+ "passages": [
+  {
+   "time": "2026-12-26T07:40:01Z",
+   "name": "ATLANTIC SUN",
+   "flag": "MT",
+   "direction": "arriving",
+   "mmsi": "215801000"
+  },
+  {
+   "time": "2026-12-26T08:27:21Z",
+   "name": "MSC MOMBASA",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636023024"
+  },
+  {
+   "time": "2026-12-26T08:38:09Z",
+   "name": "AMSTERDAM EXPRESS",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636093132"
+  },
+  {
+   "time": "2026-12-26T09:28:48Z",
+   "name": "GLOVIS COSMOS",
+   "flag": "KR",
+   "direction": "arriving",
+   "mmsi": "441397000"
+  },
+  {
+   "time": "2026-12-26T12:46:53Z",
+   "name": "DORTMUND EXPRESS",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636093350"
+  },
+  {
+   "time": "2026-12-26T13:00:13Z",
+   "name": "OOCL SEOUL",
+   "flag": "HK",
+   "direction": "arriving",
+   "mmsi": "477617700"
+  },
+  {
+   "time": "2026-12-26T13:22:37Z",
+   "name": "COSCO CAMELLIA",
+   "flag": "HK",
+   "direction": "arriving",
+   "mmsi": "477286300"
+  },
+  {
+   "time": "2026-12-26T13:37:10Z",
+   "name": "SPAR CORONA",
+   "flag": "NO",
+   "direction": "arriving",
+   "mmsi": "259965000"
+  },
+  {
+   "time": "2026-12-26T15:15:21Z",
+   "name": "CMA CGM ARCTIC",
+   "flag": "MT",
+   "direction": "arriving",
+   "mmsi": "229778000"
+  },
+  {
+   "time": "2026-12-26T16:37:17Z",
+   "name": "DSI ALTAIR",
+   "flag": "MH",
+   "direction": "arriving",
+   "mmsi": "538006720"
+  },
+  {
+   "time": "2026-12-26T17:44:10Z",
+   "name": "NACC NEWYORKER",
+   "flag": "PT",
+   "direction": "departing",
+   "mmsi": "255915843"
+  }
+ ],
+ "ships": {
+  "538008204": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MH",
+   "name": "OLEANDER",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "563187400": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "SG",
+   "name": "WAN HAI A10",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636018018": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "KOWLOON",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "538011743": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MH",
+   "name": "YASA LEOPARD",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "477286300": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "HK",
+   "name": "COSCO CAMELLIA",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "441397000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "KR",
+   "name": "GLOVIS COSMOS",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "215146000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MT",
+   "name": "CMA CGM ARISTOTE",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "538012253": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MH",
+   "name": "HANNA BULKER",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636093132": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "AMSTERDAM EXPRESS",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "259965000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "NO",
+   "name": "SPAR CORONA",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636012767": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "ASOPOS",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636023024": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "MSC MOMBASA",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636016600": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "AEOLOS",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "215801000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MT",
+   "name": "ATLANTIC SUN",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636093350": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "DORTMUND EXPRESS",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636025683": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "SEABOARD VENTURE",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "354839000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "PA",
+   "name": "ONE HAMMERSMITH",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "477617700": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "HK",
+   "name": "OOCL SEOUL",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "229778000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MT",
+   "name": "CMA CGM ARCTIC",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "538006720": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MH",
+   "name": "DSI ALTAIR",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "255806358": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "PT",
+   "name": "UHL FELICITY",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "563323200": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "SG",
+   "name": "PAQUETA ISLAND",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636093156": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "BREMEN EXPRESS",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "241618000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "GR",
+   "name": "SEA PANTHER",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "538072422": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MH",
+   "name": "MILES FROM NOWHERE",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "309022000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "BS",
+   "name": "SUMMIT SPIRIT",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "538006415": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "MH",
+   "name": "CROSSWAY EAGLE",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "255915843": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "PT",
+   "name": "NACC NEWYORKER",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "352003984": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "PA",
+   "name": "NORD VICTOR",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "636018113": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "LR",
+   "name": "INDIGO SUN",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "566255000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "SG",
+   "name": "HAFNIA BERING",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "563868000": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "SG",
+   "name": "HAFNIA LEOPARD",
+   "seen": "2026-12-26T18:42:52Z"
+  },
+  "310627060": {
+   "checked": "2026-12-26T18:42:52Z",
+   "flag": "BM",
+   "name": "QM2 TENDER 16",
+   "seen": "2026-12-26T18:42:52Z"
+  }
+ }
+}
