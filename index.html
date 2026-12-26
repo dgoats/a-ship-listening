@@ -17,13 +17,15 @@
   #words p { margin: 0; }
   #credit { position: fixed; left: 4vmin; bottom: 2vmin; margin: 0; font-size: 12px; }
   #credit a { color: inherit; }
+  #mode, #sound, #demo { font-size: 16px; }
+  #demo { display: inline-block; padding: 8px 0; }
   body { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 </style>
 </head>
 <body>
 <div id="words" aria-live="polite"><p>Connecting</p></div>
 <p id="credit"><span id="mode"></span><span id="sound">Tap for sound.</span>
-  <a href="#preview" id="preview">Preview past ships</a>. Ship positions:
+  <a href="#demo" id="demo">Demo: past ships</a><br>Ship positions:
   <a href="https://openwaters.io/ais/">Open Waters AIS</a>,
   <a href="https://www.aishub.net">AISHub</a> contributors.
   <a href="https://github.com/dgoats/a-ship-listening/blob/main/CREDITS.md">Music credits</a></p>
@@ -45,9 +47,10 @@ const SETTINGS = {
   maxGapMinutes: 15,      // a ship unheard for longer than this starts afresh
   movingKnots: 1.5,       // ships at anchor swing slower than this and don't count as in view
   stillMinutes: 5,        // a ship this long at a standstill, or unheard, is no longer in view
-  holdMinutes: 15,        // how long an arrival or departure stays up if nothing else happens
+  holdMinutes: 10,        // how long an arrival or departure stays up if nothing else happens
   minShowSeconds: 30,     // how long it stays up before giving way to another ship
   fadeSeconds: 6,         // music fades in and out over this long
+  demoSeconds: 15,        // how long the demo stays on each ship
 };
 
 // ---- Telling arrivals from departures --------------------------------------
@@ -205,25 +208,26 @@ const MUSIC = {
 
 const SERVER = "https://ais.openwaters.io";
 
-// Real passages, shown only in preview (press P, or add #preview to the address).
-const PREVIEW = [
-  ["arriving", "CMA CGM ARCTIC", "MT"], ["departing", "YASA LEOPARD", "MH"],
+// Real passages, shown only in the demo (press P, or add #demo to the address).
+const DEMO = [
+  ["arriving", "CMA CGM ARCTIC", "MT"],
+  ["arriving", "MSC MOMBASA", "LR"],
   ["departing", "OLEANDER", "MH"],
+  ["arriving", "ONE HAMMERSMITH", "PA"],
+  ["arriving", "HAFNIA LEOPARD", "SG"],
+  ["departing", "NACC NEWYORKER", "PT"],
   ["arriving", "COSCO CAMELLIA", "HK"],
   ["arriving", "GLOVIS COSMOS", "KR"],
-  ["arriving", "HAFNIA LEOPARD", "SG"],
   ["arriving", "SPAR CORONA", "NO"],
-  ["departing", "CMA CGM ARISTOTE", "MT"],
-  ["arriving", "ONE HAMMERSMITH", "PA"],
-  ["arriving", "MSC MOMBASA", "LR"],
-  ["arriving", "UHL FELICITY", "PT"],
+  ["departing", "TUCKAHOE", "US"],
 ];
 
 const words = document.getElementById("words");
 const queue = [];
-let shownAt = 0, showing = false, previewing = false, previewIndex = 0, screen = "";
+let shownAt = 0, showing = false, inDemo = false, demoIndex = 0, screen = "";
 
 function fit() {
+  words.style.bottom = document.getElementById("credit").offsetHeight + 24 + "px";
   let low = 10, high = 1000;
   while (high - low > 1) {
     const size = (low + high) / 2;
@@ -266,12 +270,7 @@ function showShip({ direction, name, flag }) {
 
 function tick() {
   const age = Date.now() - shownAt;
-  if (previewing) {
-    if (age > 8000) showShip(PREVIEW[previewIndex++ % PREVIEW.length]);
-    // Each ship's music overlaps the next one's, as when two are in view.
-    play([1, 2].map(back => PREVIEW[previewIndex - back]?.flag));
-    return;
-  }
+  if (inDemo) return demoTick(age);
   const ships = shipsInView();
   play(ships.map(ship => ship.flag));
   if (showing && age < SETTINGS.minShowSeconds * 1000) return;
@@ -284,6 +283,22 @@ function tick() {
     showing = false;
     show([STATUS[status]], "#111111");
   }
+}
+
+// Shows one past ship at a time with its own anthem, for long enough to hear it.
+function demoTick(age) {
+  const current = voices.get(MUSIC[DEMO[(demoIndex + DEMO.length - 1) % DEMO.length].flag]);
+  const loading = soundOn && current && !current.startedAt && !current.failed && age < 40000;
+  const heard = Date.now() - Math.max(shownAt, current?.startedAt ?? 0);
+  if (!demoIndex || (!loading && heard > SETTINGS.demoSeconds * 1000)) showShip(DEMO[demoIndex++ % DEMO.length]);
+  const { flag } = DEMO[(demoIndex - 1) % DEMO.length];
+  play([flag]);
+  const voice = voices.get(MUSIC[flag]);
+  const country = new Intl.DisplayNames("en", { type: "region" }).of(flag);
+  document.getElementById("mode").textContent = !soundOn ? "Demo. "
+    : voice?.failed ? `Demo. Couldn't load the anthem: ${country}. `
+    : voice?.startedAt && audio.state === "running" ? `Demo. Playing the anthem: ${country}. `
+    : `Demo. Loading the anthem: ${country}. `;
 }
 
 function shipsInView() {
@@ -299,11 +314,10 @@ function shipsInView() {
 // "Listening" shows only while the feed is really coming in.
 function showStatus() {
   document.getElementById("mode").textContent =
-    previewing ? "Preview of past ships. "
-    : status === "offline" ? "Can't reach the ship feed from here. "
+    status === "offline" ? "Can't reach the ship feed from here. "
     : "";
-  document.getElementById("preview").textContent = previewing ? "Stop preview" : "Preview past ships";
-  document.getElementById("preview").href = previewing ? "#" : "#preview";
+  document.getElementById("demo").textContent = inDemo ? "Stop demo" : "Demo: past ships";
+  document.getElementById("demo").href = inDemo ? "#" : "#demo";
   tick();
 }
 
@@ -313,9 +327,9 @@ function setStatus(next) {
   showStatus();
 }
 
-function setPreview(on) {
-  previewing = on;
-  previewIndex = 0;
+function setDemo(on) {
+  inDemo = on;
+  demoIndex = 0;
   showing = false;
   shownAt = 0;
   showStatus();
@@ -347,20 +361,22 @@ function play(flags) {
   for (const file of wantedNow) if (!voices.has(file)) startVoice(file);
   for (const [file, voice] of voices) {
     if (wantedNow.has(file)) {
-      fade(voice, 1 / Math.sqrt(wantedNow.size));
+      fade(voice, voice.startedAt ? 1 / Math.sqrt(wantedNow.size) : 0);
     } else {
       fade(voice, 0);
-      voice.source?.stop(audio.currentTime + SETTINGS.fadeSeconds);
+      voice.source?.stop(audio.currentTime + fadeSeconds());
       voices.delete(file);
     }
   }
 }
 
+const fadeSeconds = () => inDemo ? 2 : SETTINGS.fadeSeconds;
+
 function fade(voice, level) {
   if (voice.level === level) return;
   voice.level = level;
   voice.gain.gain.cancelScheduledValues(audio.currentTime);
-  voice.gain.gain.setTargetAtTime(level, audio.currentTime, SETTINGS.fadeSeconds / 4);
+  voice.gain.gain.setTargetAtTime(level, audio.currentTime, fadeSeconds() / 4);
 }
 
 async function startVoice(file) {
@@ -378,8 +394,10 @@ async function startVoice(file) {
     voice.source.loop = true;
     voice.source.connect(voice.gain);
     voice.source.start();
+    voice.startedAt = Date.now();
   } catch (error) {
     console.warn("could not play music", file, error);
+    voice.failed = true;
     setTimeout(() => { if (voices.get(file) === voice) voices.delete(file); }, MINUTE);   // then try again
   }
 }
@@ -430,11 +448,16 @@ async function catchUp() {
   const now = Date.now();
   const reply = await fetch(`${SERVER}/v1/vessels?bbox=${SETTINGS.watchBox.join(",")}`, { signal: AbortSignal.timeout(15000) });
   if (!reply.ok) throw new Error(`ship list answered ${reply.status}`);
-  const nearby = (await reply.json()).features.map(f => f.properties).filter(p =>
-    readDetails(p) && p.sog >= SETTINGS.movingKnots
+  const bridge = { lat: SETTINGS.bridge.west[0], lon: SETTINGS.bridge.west[1] };
+  const nearby = (await reply.json()).features.map(f => ({
+    ...f.properties,
+    miles: milesBetween(bridge, { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }),
+  })).filter(p =>
+    p.miles < 3 && readDetails(p) && p.sog >= SETTINGS.movingKnots
     && now - Date.parse(p.seen) < SETTINGS.maxGapMinutes * MINUTE);
+  nearby.sort((a, b) => a.miles - b.miles);
   const from = new Date(now - 90 * MINUTE).toISOString();
-  await Promise.all(nearby.map(async ({ mmsi }) => {
+  const readTrack = async ({ mmsi }) => {
     const reply = await fetch(`${SERVER}/v1/vessels/${mmsi}/track?interval=1m&from=${from}`, { signal: AbortSignal.timeout(15000) });
     if (!reply.ok) return;
     const { geometry, properties } = await reply.json();
@@ -444,7 +467,9 @@ async function catchUp() {
       const direction = tracker.position(mmsi, { time, lat, lon, knots: properties.sog[i] ?? undefined });
       if (direction && now - time < SETTINGS.holdMinutes * MINUTE) announce(mmsi, direction);
     });
-  }));
+  };
+  // The network refuses a burst of requests, so ask for two tracks at a time.
+  while (nearby.length) await Promise.all(nearby.splice(0, 2).map(readTrack));
 }
 
 async function connect() {
@@ -487,13 +512,15 @@ function checkFeed() {
 }
 
 addEventListener("resize", fit);
-addEventListener("keydown", e => { if (e.key === "p" || e.key === "P") setPreview(!previewing); });
+addEventListener("keydown", e => { if (e.key === "p" || e.key === "P") { if (!inDemo) setSound(true); setDemo(!inDemo); } });
+// Starting the demo also turns the sound on, since the tap allows it.
+document.getElementById("demo").addEventListener("click", () => { if (!inDemo) setSound(true); });
 addEventListener("click", e => { if (!e.target.closest("a")) setSound(!soundOn); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && soundOn) audio.resume(); });
-addEventListener("hashchange", () => setPreview(location.hash === "#preview"));
+addEventListener("hashchange", () => setDemo(location.hash === "#demo"));
 
-PREVIEW.forEach(([direction, name, flag], i) => PREVIEW[i] = { direction, name, flag });
-setPreview(location.hash === "#preview");
+DEMO.forEach(([direction, name, flag], i) => DEMO[i] = { direction, name, flag });
+setDemo(location.hash === "#demo");
 document.fonts.ready.then(fit);
 setInterval(tick, 1000);
 setInterval(checkFeed, 5000);
