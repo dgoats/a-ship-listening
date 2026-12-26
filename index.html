@@ -46,7 +46,8 @@ const SETTINGS = {
   watchBox: [40.56, -74.10, 40.67, -74.00],                    // south, west, north, east
   maxGapMinutes: 15,      // a ship unheard for longer than this starts afresh
   movingKnots: 1.5,       // ships at anchor swing slower than this and don't count as in view
-  stillMinutes: 5,        // a ship this long at a standstill, or unheard, is no longer in view
+  stillMinutes: 7,        // a boat this long at a standstill, or unheard, is no longer in view
+  coastMinutes: 7,        // how long to carry an unheard boat forward at its last speed
   holdMinutes: 10,        // how long an arrival or departure stays up if nothing else happens
   minShowSeconds: 30,     // how long it stays up before giving way to another ship
   fadeSeconds: 6,         // music fades in and out over this long
@@ -77,7 +78,7 @@ class Tracker {
     this.ships = new Map();
   }
 
-  // Takes a position {time, lat, lon, knots}; returns "arriving", "departing" or null.
+  // Takes a position {time, lat, lon, knots, course}; returns "arriving", "departing" or null.
   position(mmsi, fix) {
     const s = this.settings;
     if (!(Math.abs(fix.lat) <= 90 && Math.abs(fix.lon) <= 180)) return null;
@@ -99,16 +100,47 @@ class Tracker {
     if (knots >= s.movingKnots) ship.movedAt = fix.time;
     ship.fix = fix;
 
-    // Remember the last outer line that the boat was beyond. Call it once, at the bridge,
-    // or at the far line if it was only drifting: anchored ships swing under the bridge.
-    const north = metresNorth(s.bridge, fix);
+    ship.knots = knots;
+    return this.cross(ship, fix, knots);
+  }
+
+  // Remember the last outer line that the boat was beyond. Call it once, at the bridge,
+  // or at the far line if it was only drifting: anchored ships swing under the bridge.
+  cross(ship, place, knots) {
+    const s = this.settings;
+    const north = metresNorth(s.bridge, place);
     const side = north > 0 ? "north" : "south";
     const beyond = Math.abs(north) >= s.approach;
     const crossed = ship.cameFrom && ship.cameFrom !== side && (beyond || knots >= s.movingKnots);
-    if (beyond) ship.cameFrom = side;
-    else if (crossed) ship.cameFrom = undefined;
+    if (crossed) ship.cameFrom = undefined;
+    if (beyond && place === ship.fix) ship.cameFrom = side;     // only a real position counts here
     if (!crossed) return null;
     return side === "north" ? "arriving" : "departing";
+  }
+
+  // Around the bridge a boat is often heard only every five minutes, so between
+  // positions this carries it forward at its last speed and heading.
+  estimate({ fix, knots }, now) {
+    const minutes = (now - fix.time) / MINUTE;
+    if (minutes <= 0 || minutes > this.settings.coastMinutes
+        || fix.course === undefined || knots < this.settings.movingKnots) return fix;
+    const miles = knots * minutes / 60, angle = fix.course * Math.PI / 180;
+    return {
+      lat: fix.lat + miles * Math.cos(angle) / 60,
+      lon: fix.lon + miles * Math.sin(angle) / 60 / Math.cos(fix.lat * Math.PI / 180),
+    };
+  }
+
+  // Call this often. Returns [mmsi, direction] for boats that should now have crossed.
+  coast(now) {
+    const calls = [];
+    for (const [mmsi, ship] of this.ships) {
+      if (!ship.fix || !ship.cameFrom) continue;
+      const place = this.estimate(ship, now);
+      const direction = place !== ship.fix && this.cross(ship, place, ship.knots);
+      if (direction) calls.push([mmsi, direction]);
+    }
+    return calls;
   }
 
   isInView(fix) {
@@ -120,7 +152,7 @@ class Tracker {
     const oldest = now - this.settings.stillMinutes * MINUTE;
     const ids = [];
     for (const [mmsi, ship] of this.ships) {
-      const here = ship.fix && this.isInView(ship.fix) && ship.fix.time > oldest && ship.movedAt > oldest;
+      const here = ship.fix && this.isInView(this.estimate(ship, now)) && ship.fix.time > oldest && ship.movedAt > oldest;
       if (!here) ship.enteredView = undefined;
       else { ship.enteredView ??= now; ids.push(mmsi); }
     }
@@ -269,6 +301,7 @@ function showShip({ direction, name, flag }) {
 }
 
 function tick() {
+  for (const [mmsi, direction] of tracker.coast(Date.now())) announce(mmsi, direction);
   const age = Date.now() - shownAt;
   if (inDemo) return demoTick(age);
   const ships = shipsInView();
@@ -464,7 +497,9 @@ async function catchUp() {
     if (geometry?.type !== "LineString") return;
     geometry.coordinates.forEach(([lon, lat], i) => {
       const time = Date.parse(properties.times[i]);
-      const direction = tracker.position(mmsi, { time, lat, lon, knots: properties.sog[i] ?? undefined });
+      const direction = tracker.position(mmsi, {
+        time, lat, lon, knots: properties.sog[i] ?? undefined, course: properties.cog[i] ?? undefined,
+      });
       if (direction && now - time < SETTINGS.holdMinutes * MINUTE) announce(mmsi, direction);
     });
   };
@@ -496,9 +531,10 @@ async function connect() {
     setStatus("listening");
     const event = JSON.parse(data);
     if (!POSITION_TYPES.includes(event.msg_type)) return;
-    const { Latitude: lat, Longitude: lon, Sog } = event.message;
+    const { Latitude: lat, Longitude: lon, Sog, Cog } = event.message;
     const knots = Sog < 102.3 ? Sog : undefined;    // 102.3 means "not available"
-    const direction = tracker.position(event.mmsi, { time: Date.parse(event.time), lat, lon, knots });
+    const course = Cog < 360 ? Cog : undefined;     // and so does 360
+    const direction = tracker.position(event.mmsi, { time: Date.parse(event.time), lat, lon, knots, course });
     if (direction) announce(event.mmsi, direction);
   };
 }
