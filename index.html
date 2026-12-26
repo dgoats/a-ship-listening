@@ -22,25 +22,31 @@
 </head>
 <body>
 <div id="words" aria-live="polite"><p>Connecting</p></div>
-<p id="credit"><span id="mode"></span>Ship positions:
+<p id="credit"><span id="mode"></span><span id="sound">Tap for sound.</span>
+  <a href="#preview" id="preview">Preview past ships</a>. Ship positions:
   <a href="https://openwaters.io/ais/">Open Waters AIS</a>,
-  <a href="https://www.aishub.net">AISHub</a> contributors</p>
+  <a href="https://www.aishub.net">AISHub</a> contributors.
+  <a href="https://github.com/dgoats/a-ship-listening/blob/main/CREDITS.md">Music credits</a></p>
 
 <script id="tracker">
 // ---- Settings -------------------------------------------------------------
 
 const SETTINGS = {
-  // Two lines run straight across the channel at these latitudes. A ship that crosses
-  // 74th St and then Owl's Head is arriving; Owl's Head and then 74th St, departing.
-  // The text appears at the second line.
-  owlsHead: 40.6392,      // the top of Shore Road, at Owl's Head Park
-  street74: 40.6345,      // 74th St at Shore Road
+  // Two lines cross the channel: under the Verrazzano, and level with Owl's Head.
+  // A ship that crosses the bridge and then Owl's Head is arriving; Owl's Head and
+  // then the bridge, departing. That text appears at the second line.
+  // Between the lines a ship is "in view", and its flag's music plays.
+  owlsHead: 40.6392,                                           // latitude of the top of Shore Road
+  bridge: { west: [40.6040, -74.0543], east: [40.6094, -74.0363] },   // latitude, longitude
 
   watchBox: [40.56, -74.10, 40.67, -74.00],                    // south, west, north, east
   minLength: { cargo: 80, tanker: 80, passenger: 120 },        // metres; other kinds are ignored
   maxGapMinutes: 15,      // a ship unheard for longer than this starts afresh
-  holdMinutes: 15,        // then go back to "Listening"
-  minShowSeconds: 20,     // when two ships cross together, give each at least this
+  movingKnots: 1.5,       // ships at anchor swing slower than this and don't count as in view
+  stillMinutes: 5,        // a ship this long at a standstill, or unheard, is no longer in view
+  holdMinutes: 15,        // how long an arrival or departure stays up if nothing else happens
+  minShowSeconds: 60,     // how long it stays up before giving way to another ship
+  fadeSeconds: 6,         // music fades in and out over this long
 };
 
 // ---- Telling arrivals from departures --------------------------------------
@@ -62,6 +68,10 @@ function wanted(ship, settings) {
   return ship.length >= min;
 }
 
+function bridgeLatitude({ west, east }, lon) {
+  return west[0] + (east[0] - west[0]) * (lon - west[1]) / (east[1] - west[1]);
+}
+
 function milesBetween(a, b) {
   const dLat = (b.lat - a.lat) * 60;
   const dLon = (b.lon - a.lon) * 60 * Math.cos(a.lat * Math.PI / 180);
@@ -74,7 +84,7 @@ class Tracker {
     this.ships = new Map();
   }
 
-  // Takes a position {time, lat, lon}; returns "arriving", "departing" or null.
+  // Takes a position {time, lat, lon, knots}; returns "arriving", "departing" or null.
   position(mmsi, fix) {
     const s = this.settings;
     if (!(Math.abs(fix.lat) <= 90 && Math.abs(fix.lon) <= 180)) return null;
@@ -92,15 +102,34 @@ class Tracker {
       }
       if (hours * 60 > s.maxGapMinutes && miles > 0.5) ship.cameFrom = undefined;
     }
+    const knots = fix.knots ?? (before ? milesBetween(before, fix) / ((fix.time - before.time) / (60 * MINUTE)) : 0);
+    if (knots >= s.movingKnots) ship.movedAt = fix.time;
     ship.fix = fix;
 
-    // Between the lines nothing is decided. A ship that turns back there stays silent.
-    const side = fix.lat >= s.owlsHead ? "north" : fix.lat <= s.street74 ? "south" : null;
+    // Between the lines nothing is decided. A ship that turns back there isn't announced.
+    const side = this.side(fix);
     if (!side || side === ship.cameFrom) return null;
     const crossedBoth = ship.cameFrom !== undefined;
     ship.cameFrom = side;
     if (!crossedBoth) return null;
     return side === "north" ? "arriving" : "departing";
+  }
+
+  side({ lat, lon }) {
+    if (lat >= this.settings.owlsHead) return "north";
+    return lat <= bridgeLatitude(this.settings.bridge, lon) ? "south" : null;
+  }
+
+  // The ships now under way between the two lines, in the order they came into view.
+  inView(now) {
+    const oldest = now - this.settings.stillMinutes * MINUTE;
+    const ids = [];
+    for (const [mmsi, ship] of this.ships) {
+      const here = ship.fix && !this.side(ship.fix) && ship.fix.time > oldest && ship.movedAt > oldest;
+      if (!here) ship.enteredView = undefined;
+      else { ship.enteredView ??= now; ids.push(mmsi); }
+    }
+    return ids.sort((a, b) => this.ships.get(a).enteredView - this.ships.get(b).enteredView);
   }
 }
 </script>
@@ -142,9 +171,49 @@ const FLAG_COLORS = {
   WF:"000091", WS:"ce1126", XK:"244aa5", YE:"f10600", YT:"000091", ZA:"007847", ZM:"198a00", ZW:"006400",
 };
 
+// National anthems by country code, played by the US Navy Band and streamed from
+// Wikimedia Commons. CREDITS.md lists them. Countries not listed here are silent.
+const MUSIC_SERVER = "https://upload.wikimedia.org/wikipedia/commons/";
+const MUSIC = {
+  AG: "transcoded/2/27/Antigua_and_Barbuda_National_Anthem.ogg/Antigua_and_Barbuda_National_Anthem.ogg.mp3",
+  BE: "transcoded/e/e8/La_Braban%C3%A7onne.oga/La_Braban%C3%A7onne.oga.mp3",
+  BM: "transcoded/0/03/United_States_Navy_Band_-_God_Save_the_Queen.oga/United_States_Navy_Band_-_God_Save_the_Queen.oga.mp3",
+  BS: "transcoded/3/37/March_On_Bahamaland_instrumental.ogg/March_On_Bahamaland_instrumental.ogg.mp3",
+  CN: "transcoded/b/b9/March_of_the_Volunteers_instrumental.ogg/March_of_the_Volunteers_instrumental.ogg.mp3",
+  CY: "transcoded/d/db/Hymn_to_liberty_instrumental.oga/Hymn_to_liberty_instrumental.oga.mp3",
+  DE: "transcoded/a/a6/National_Anthem_of_Germany.ogg/National_Anthem_of_Germany.ogg.mp3",
+  FR: "transcoded/3/30/La_Marseillaise.ogg/La_Marseillaise.ogg.mp3",
+  GB: "transcoded/0/03/United_States_Navy_Band_-_God_Save_the_Queen.oga/United_States_Navy_Band_-_God_Save_the_Queen.oga.mp3",
+  GI: "transcoded/0/03/United_States_Navy_Band_-_God_Save_the_Queen.oga/United_States_Navy_Band_-_God_Save_the_Queen.oga.mp3",
+  GR: "transcoded/d/db/Hymn_to_liberty_instrumental.oga/Hymn_to_liberty_instrumental.oga.mp3",
+  HK: "transcoded/b/b9/March_of_the_Volunteers_instrumental.ogg/March_of_the_Volunteers_instrumental.ogg.mp3",
+  HR: "transcoded/d/df/Lijepa_nasa_domovino_instrumental.ogg/Lijepa_nasa_domovino_instrumental.ogg.mp3",
+  IM: "transcoded/0/03/United_States_Navy_Band_-_God_Save_the_Queen.oga/United_States_Navy_Band_-_God_Save_the_Queen.oga.mp3",
+  IN: "transcoded/9/94/Jana_Gana_Mana_instrumental.ogg/Jana_Gana_Mana_instrumental.ogg.mp3",
+  IT: "transcoded/b/b1/National_anthem_of_Italy_-_U.S._Navy_Band_%28short_version%29.ogg/National_anthem_of_Italy_-_U.S._Navy_Band_%28short_version%29.ogg.mp3",
+  JP: "transcoded/a/a3/Kimi_ga_Yo_instrumental.ogg/Kimi_ga_Yo_instrumental.ogg.mp3",
+  KR: "transcoded/0/0d/National_anthem_of_South_Korea%2C_performed_by_the_United_States_Navy_Band.wav/National_anthem_of_South_Korea%2C_performed_by_the_United_States_Navy_Band.wav.mp3",
+  KY: "transcoded/0/03/United_States_Navy_Band_-_God_Save_the_Queen.oga/United_States_Navy_Band_-_God_Save_the_Queen.oga.mp3",
+  LR: "transcoded/6/65/Liberia_National_Anthem.ogg/Liberia_National_Anthem.ogg.mp3",
+  LU: "transcoded/4/45/Luxembourg_National_Anthem.ogg/Luxembourg_National_Anthem.ogg.mp3",
+  MH: "transcoded/a/a3/National_Anthem_of_Marshall_Islands_by_US_Navy_Band.ogg/National_Anthem_of_Marshall_Islands_by_US_Navy_Band.ogg.mp3",
+  MT: "transcoded/6/6d/Malta_National_Anthem.ogg/Malta_National_Anthem.ogg.mp3",
+  NL: "a/a1/Dutch_national_anthem_performed_by_the_United_States_Navy_Band.mp3",
+  NO: "transcoded/f/f6/Norway_%28National_Anthem%29.ogg/Norway_%28National_Anthem%29.ogg.mp3",
+  PA: "transcoded/4/4a/Panama_National_Anthem.ogg/Panama_National_Anthem.ogg.mp3",
+  PH: "transcoded/2/2b/Lupang_Hinirang_instrumental.ogg/Lupang_Hinirang_instrumental.ogg.mp3",
+  PT: "transcoded/5/58/A_Portuguesa.ogg/A_Portuguesa.ogg.mp3",
+  SA: "transcoded/f/f0/Aash_Al_Maleek_instrumental.ogg/Aash_Al_Maleek_instrumental.ogg.mp3",
+  SG: "transcoded/7/74/Majulah_Singapura.ogg/Majulah_Singapura.ogg.mp3",
+  TH: "transcoded/f/f3/Thai_National_Anthem_-_US_Navy_Band.ogg/Thai_National_Anthem_-_US_Navy_Band.ogg.mp3",
+  TR: "transcoded/9/99/Istikl%C3%A2l_Marsi_instrumetal.ogg/Istikl%C3%A2l_Marsi_instrumetal.ogg.mp3",
+  US: "2/25/%22The_Star-Spangled_Banner%22_performed_by_the_United_States_Navy_Band.mp3",
+  VC: "transcoded/b/b3/National_anthem_of_Saint_Vincent_and_the_Grenadines%2C_performed_by_the_United_States_Navy_Band.oga/National_anthem_of_Saint_Vincent_and_the_Grenadines%2C_performed_by_the_United_States_Navy_Band.oga.mp3",
+};
+
 const SERVER = "https://ais.openwaters.io";
 
-// Real passages, shown only in preview (tap the page, press P, or add #preview to the address).
+// Real passages, shown only in preview (press P, or add #preview to the address).
 const PREVIEW = [
   ["arriving", "CMA CGM ARCTIC", "MT"], ["departing", "YASA LEOPARD", "MH"],
   ["departing", "OLEANDER", "MH"],
@@ -160,7 +229,7 @@ const PREVIEW = [
 
 const words = document.getElementById("words");
 const queue = [];
-let shownAt = 0, showing = false, previewing = false, previewIndex = 0;
+let shownAt = 0, showing = false, previewing = false, previewIndex = 0, screen = "";
 
 function fit() {
   let low = 10, high = 1000;
@@ -182,6 +251,9 @@ function textColor(hex) {
 }
 
 function show(lines, color) {
+  const next = color + lines.join("\n");
+  if (next === screen) return;
+  screen = next;
   words.replaceChildren(...lines.map(text => {
     const p = document.createElement("p");
     p.textContent = text;
@@ -192,8 +264,10 @@ function show(lines, color) {
   fit();
 }
 
+const flagColor = flag => "#" + (FLAG_COLORS[flag] || "1c3f6e");
+
 function showShip({ direction, name, flag }) {
-  show([`Now ${direction}`, name], "#" + (FLAG_COLORS[flag] || "1c3f6e"));
+  show([`Now ${direction}`, name], flagColor(flag));
   shownAt = Date.now();
   showing = true;
 }
@@ -201,22 +275,44 @@ function showShip({ direction, name, flag }) {
 function tick() {
   const age = Date.now() - shownAt;
   if (previewing) {
-    if (age > 4000) showShip(PREVIEW[previewIndex++ % PREVIEW.length]);
-  } else if (queue.length && (!showing || age > SETTINGS.minShowSeconds * 1000)) {
+    if (age > 8000) showShip(PREVIEW[previewIndex++ % PREVIEW.length]);
+    // Each ship's music overlaps the next one's, as when two are in view.
+    play([1, 2].map(back => PREVIEW[previewIndex - back]?.flag));
+    return;
+  }
+  const ships = shipsInView();
+  play(ships.map(ship => ship.flag));
+  if (showing && age < SETTINGS.minShowSeconds * 1000) return;
+  if (queue.length) {
     showShip(queue.shift());
-  } else if (showing && age > SETTINGS.holdMinutes * MINUTE) {
+  } else if (ships.length) {
     showing = false;
-    showStatus();
+    show(["Now passing", ...ships.map(ship => ship.name)], flagColor(ships.at(-1).flag));
+  } else if (!showing || age > SETTINGS.holdMinutes * MINUTE) {
+    showing = false;
+    show([STATUS[status]], "#111111");
   }
 }
 
-// What to say between ships: "Listening" only while the feed is really coming in.
+function shipsInView() {
+  const ships = [];
+  for (const mmsi of tracker.inView(Date.now())) {
+    const ship = details.get(mmsi);
+    if (!ship) lookUp(mmsi);
+    else if (wanted(ship, SETTINGS)) ships.push(ship);
+  }
+  return ships;
+}
+
+// "Listening" shows only while the feed is really coming in.
 function showStatus() {
-  if (!previewing && !showing) show([STATUS[status]], "#111111");
   document.getElementById("mode").textContent =
-    previewing ? "Preview of past ships. Tap to stop. "
-    : status === "offline" ? "Can't reach the ship feed from here. Tap to preview past ships. "
+    previewing ? "Preview of past ships. "
+    : status === "offline" ? "Can't reach the ship feed from here. "
     : "";
+  document.getElementById("preview").textContent = previewing ? "Stop preview" : "Preview past ships";
+  document.getElementById("preview").href = previewing ? "#" : "#preview";
+  tick();
 }
 
 function setStatus(next) {
@@ -227,41 +323,143 @@ function setStatus(next) {
 
 function setPreview(on) {
   previewing = on;
+  previewIndex = 0;
   showing = false;
   shownAt = 0;
   showStatus();
+}
+
+// ---- Music --------------------------------------------------------------------
+
+let audio, master, soundOn = false;
+const voices = new Map();       // recording -> { gain, source }
+
+// Browsers allow sound only after a tap or a key press.
+function setSound(on) {
+  soundOn = on;
+  if (on && !audio) {
+    if (navigator.audioSession) navigator.audioSession.type = "playback";   // iPhone: ignore the mute switch
+    audio = new AudioContext();
+    master = audio.createDynamicsCompressor();                              // keeps layers from distorting
+    master.connect(audio.destination);
+  }
+  if (on) audio.resume();
+  document.getElementById("sound").textContent = on ? "Sound on; tap to mute." : "Tap for sound.";
   tick();
+}
+
+// Plays these countries' music together, fading voices in and out as the list changes.
+// Two ships with the same music share one voice.
+function play(flags) {
+  const wantedNow = new Set(soundOn ? flags.map(flag => MUSIC[flag]).filter(Boolean) : []);
+  for (const file of wantedNow) if (!voices.has(file)) startVoice(file);
+  for (const [file, voice] of voices) {
+    if (wantedNow.has(file)) {
+      fade(voice, 1 / Math.sqrt(wantedNow.size));
+    } else {
+      fade(voice, 0);
+      voice.source?.stop(audio.currentTime + SETTINGS.fadeSeconds);
+      voices.delete(file);
+    }
+  }
+}
+
+function fade(voice, level) {
+  if (voice.level === level) return;
+  voice.level = level;
+  voice.gain.gain.cancelScheduledValues(audio.currentTime);
+  voice.gain.gain.setTargetAtTime(level, audio.currentTime, SETTINGS.fadeSeconds / 4);
+}
+
+async function startVoice(file) {
+  const voice = { gain: audio.createGain() };
+  voice.gain.gain.value = 0;
+  voice.gain.connect(master);
+  voices.set(file, voice);
+  try {
+    const reply = await fetch(MUSIC_SERVER + file);
+    if (!reply.ok) throw new Error(`the music server answered ${reply.status}`);
+    const buffer = await audio.decodeAudioData(await reply.arrayBuffer());
+    if (voices.get(file) !== voice) return;       // the ship left while this loaded
+    voice.source = audio.createBufferSource();
+    voice.source.buffer = buffer;
+    voice.source.loop = true;
+    voice.source.connect(voice.gain);
+    voice.source.start();
+  } catch (error) {
+    console.warn("could not play music", file, error);
+    setTimeout(() => { if (voices.get(file) === voice) voices.delete(file); }, MINUTE);   // then try again
+  }
 }
 
 // ---- The live feed ----------------------------------------------------------
 
 const tracker = new Tracker(SETTINGS);
 const STATUS = { connecting: "Connecting", listening: "Listening", offline: "Not connected" };
-let feed, status = "connecting", lastHeard = 0, lastTried = 0;
+let feed, status = "connecting", lastHeard = 0, lastTried = 0, catchingUp = false;
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
-// A ship's name and type go out only every few minutes, so ask the network,
+const details = new Map();      // what each ship says about itself, once known
+const asking = new Set();
+
+// Radio noise can garble a ship's name or type, so check that they make sense.
+function readDetails(p) {
+  const good = p.type > 0 && p.type < 100 && /^[A-Z0-9 .&'()+\/-]+$/i.test(p.name || "");
+  if (good) details.set(p.mmsi, { name: p.name, flag: p.flag, type: p.type, length: p.length });
+  return good;
+}
+
+// Name and type go out only every few minutes, so ask the network,
 // and ask again for a while if it hasn't heard them yet.
-async function announce(mmsi, direction) {
+async function lookUp(mmsi) {
+  if (asking.has(mmsi)) return;
+  asking.add(mmsi);
   for (let i = 0; i < 10; i++) {
     try {
       const reply = await fetch(`${SERVER}/v1/vessels/${mmsi}`);
-      if (reply.ok) {
-        const ship = (await reply.json()).properties;
-        if (ship.name && ship.type) {
-          if (wanted(ship, SETTINGS)) queue.push({ direction, name: ship.name, flag: ship.flag });
-          return;
-        }
-      }
+      if (reply.ok && readDetails((await reply.json()).properties)) break;
     } catch (error) { console.warn("could not look up ship", mmsi, error); }
     await wait(MINUTE);
   }
+  asking.delete(mmsi);
 }
 
-function connect() {
+async function announce(mmsi, direction) {
+  if (!details.has(mmsi)) await lookUp(mmsi);
+  const ship = details.get(mmsi);
+  if (ship && wanted(ship, SETTINGS)) queue.push({ direction, ...ship });
+}
+
+// When the page opens or wakes up, read back what nearby ships have just done.
+async function catchUp() {
+  const now = Date.now();
+  const reply = await fetch(`${SERVER}/v1/vessels?bbox=${SETTINGS.watchBox.join(",")}`, { signal: AbortSignal.timeout(15000) });
+  if (!reply.ok) throw new Error(`ship list answered ${reply.status}`);
+  const nearby = (await reply.json()).features.map(f => f.properties).filter(p =>
+    readDetails(p) && wanted(p, SETTINGS) && p.sog >= SETTINGS.movingKnots
+    && now - Date.parse(p.seen) < SETTINGS.maxGapMinutes * MINUTE);
+  const from = new Date(now - 90 * MINUTE).toISOString();
+  await Promise.all(nearby.map(async ({ mmsi }) => {
+    const reply = await fetch(`${SERVER}/v1/vessels/${mmsi}/track?interval=1m&from=${from}`, { signal: AbortSignal.timeout(15000) });
+    if (!reply.ok) return;
+    const { geometry, properties } = await reply.json();
+    if (geometry?.type !== "LineString") return;
+    geometry.coordinates.forEach(([lon, lat], i) => {
+      const time = Date.parse(properties.times[i]);
+      const direction = tracker.position(mmsi, { time, lat, lon, knots: properties.sog[i] ?? undefined });
+      if (direction && now - time < SETTINGS.holdMinutes * MINUTE) announce(mmsi, direction);
+    });
+  }));
+}
+
+async function connect() {
+  if (catchingUp) return;
   feed?.close();
   lastTried = Date.now();
+  catchingUp = true;
+  try { await catchUp(); } catch (error) { console.warn("could not read recent tracks:", error.message); }
+  catchingUp = false;
   try {
     feed = new EventSource(`${SERVER}/v1/stream?bbox=${SETTINGS.watchBox.join(",")}`);
   } catch (error) {         // some file previews forbid outside connections
@@ -279,8 +477,9 @@ function connect() {
     setStatus("listening");
     const event = JSON.parse(data);
     if (event.msg_type !== "PositionReport") return;
-    const { Latitude: lat, Longitude: lon } = event.message;
-    const direction = tracker.position(event.mmsi, { time: Date.parse(event.time), lat, lon });
+    const { Latitude: lat, Longitude: lon, Sog } = event.message;
+    const knots = Sog < 102.3 ? Sog : undefined;    // 102.3 means "not available"
+    const direction = tracker.position(event.mmsi, { time: Date.parse(event.time), lat, lon, knots });
     if (direction) announce(event.mmsi, direction);
   };
 }
@@ -295,7 +494,8 @@ function checkFeed() {
 
 addEventListener("resize", fit);
 addEventListener("keydown", e => { if (e.key === "p" || e.key === "P") setPreview(!previewing); });
-addEventListener("click", e => { if (!e.target.closest("a")) setPreview(!previewing); });
+addEventListener("click", e => { if (!e.target.closest("a")) setSound(!soundOn); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && soundOn) audio.resume(); });
 addEventListener("hashchange", () => setPreview(location.hash === "#preview"));
 
 PREVIEW.forEach(([direction, name, flag], i) => PREVIEW[i] = { direction, name, flag });
