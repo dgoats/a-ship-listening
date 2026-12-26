@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Ship Listening</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #111; color: #fff; overflow: hidden;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  #words {
+    position: fixed; inset: 4vmin 4vmin 7vmin;
+    font-weight: 800; line-height: 0.98; letter-spacing: -0.03em;
+  }
+  #words p { margin: 0; }
+  #credit { position: fixed; left: 4vmin; bottom: 2vmin; margin: 0; font-size: 12px; }
+  #credit a { color: inherit; }
+  body { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+</style>
+</head>
+<body>
+<div id="words" aria-live="polite"><p>Connecting</p></div>
+<p id="credit"><span id="mode"></span>Ship positions:
+  <a href="https://openwaters.io/ais/">Open Waters AIS</a>,
+  <a href="https://www.aishub.net">AISHub</a> contributors</p>
+
+<script id="tracker">
+// ---- Settings -------------------------------------------------------------
+
+const SETTINGS = {
+  // Two lines run straight across the channel at these latitudes. A ship that crosses
+  // 74th St and then Owl's Head is arriving; Owl's Head and then 74th St, departing.
+  // The text appears at the second line.
+  owlsHead: 40.6392,      // the top of Shore Road, at Owl's Head Park
+  street74: 40.6345,      // 74th St at Shore Road
+
+  watchBox: [40.56, -74.10, 40.67, -74.00],                    // south, west, north, east
+  minLength: { cargo: 80, tanker: 80, passenger: 120 },        // metres; other kinds are ignored
+  maxGapMinutes: 15,      // a ship unheard for longer than this starts afresh
+  holdMinutes: 15,        // then go back to "Listening"
+  minShowSeconds: 20,     // when two ships cross together, give each at least this
+};
+
+// ---- Telling arrivals from departures --------------------------------------
+
+const MINUTE = 60000;
+
+function kindOf(type) {
+  if (type >= 60 && type <= 69) return "passenger";
+  if (type >= 70 && type <= 79) return "cargo";
+  if (type >= 80 && type <= 89) return "tanker";
+  return "other";
+}
+
+function wanted(ship, settings) {
+  const min = settings.minLength[kindOf(ship.type)];
+  if (min === undefined) return false;
+  // Ferries often leave out their length; freighters rarely do.
+  if (!ship.length) return kindOf(ship.type) !== "passenger";
+  return ship.length >= min;
+}
+
+function milesBetween(a, b) {
+  const dLat = (b.lat - a.lat) * 60;
+  const dLon = (b.lon - a.lon) * 60 * Math.cos(a.lat * Math.PI / 180);
+  return Math.hypot(dLat, dLon);
+}
+
+class Tracker {
+  constructor(settings) {
+    this.settings = settings;
+    this.ships = new Map();
+  }
+
+  // Takes a position {time, lat, lon}; returns "arriving", "departing" or null.
+  position(mmsi, fix) {
+    const s = this.settings;
+    if (!(Math.abs(fix.lat) <= 90 && Math.abs(fix.lon) <= 180)) return null;
+    let ship = this.ships.get(mmsi);
+    if (!ship) this.ships.set(mmsi, ship = {});
+    const before = ship.fix;
+    if (before && fix.time <= before.time) return null;
+
+    if (before) {
+      const hours = (fix.time - before.time) / (60 * MINUTE);
+      const miles = milesBetween(before, fix);
+      if (miles / hours > 60) {                 // a corrupt position, not a ship
+        if (hours > 0.05) { ship.fix = fix; ship.cameFrom = undefined; }
+        return null;
+      }
+      if (hours * 60 > s.maxGapMinutes && miles > 0.5) ship.cameFrom = undefined;
+    }
+    ship.fix = fix;
+
+    // Between the lines nothing is decided. A ship that turns back there stays silent.
+    const side = fix.lat >= s.owlsHead ? "north" : fix.lat <= s.street74 ? "south" : null;
+    if (!side || side === ship.cameFrom) return null;
+    const crossedBoth = ship.cameFrom !== undefined;
+    ship.cameFrom = side;
+    if (!crossedBoth) return null;
+    return side === "north" ? "arriving" : "departing";
+  }
+}
+</script>
+
+<script id="page">
+// Each flag's main color, by country code. White and black are passed over.
+const FLAG_COLORS = {
+  AD:"0018a8", AE:"ff0000", AF:"009900", AG:"ce1126", AI:"012169", AL:"ff0000", AM:"d90012", AO:"ff0000",
+  AQ:"3a7dce", AR:"74acdf", AS:"000066", AT:"c8102e", AU:"00008b", AW:"3399cc", AX:"0053a5", AZ:"00b9e4",
+  BA:"000099", BB:"00267f", BD:"006a4e", BE:"f31830", BF:"de0000", BG:"00966e", BH:"ce1126", BI:"cf0921",
+  BJ:"319400", BL:"000091", BM:"cf142b", BN:"f7e017", BO:"d52b1e", BQ:"ae1c28", BR:"229e45", BS:"08ced6",
+  BT:"ffd520", BV:"d72828", BW:"00cbff", BY:"ce1720", BZ:"003f87", CA:"d52b1e", CC:"008000", CD:"007fff",
+  CF:"ffff00", CG:"ffff00", CH:"ff0000", CI:"ff9a00", CK:"000066", CL:"d52b1e", CM:"fcd116", CN:"ee1c25",
+  CO:"ffe800", CP:"000091", CR:"0000b4", CU:"002a8f", CV:"081873", CW:"002b7f", CX:"0021ad", CY:"d47600",
+  CZ:"d7141a", DE:"ff0000", DG:"000063", DJ:"6699ff", DK:"c8102e", DM:"108c00", DO:"ce1126", DZ:"006233",
+  EC:"ffe800", EE:"1791ff", EG:"ce1126", EH:"c4111b", ER:"be0027", ES:"aa151b", ET:"298c08", EU:"003399",
+  FI:"002f6c", FJ:"68bfe5", FK:"012169", FM:"6797d6", FO:"d72828", FR:"000091", GA:"36a100", GB:"c8102e",
+  GD:"ce1126", GE:"ff0000", GF:"000091", GG:"e8112d", GH:"ce1126", GI:"da000c", GL:"d00c33", GM:"000099",
+  GN:"ff0000", GP:"000091", GQ:"3e9a00", GR:"0d5eaf", GS:"000066", GT:"4997d0", GU:"3b5aa3", GW:"fcd116",
+  GY:"399408", HK:"ec1b2e", HM:"00008b", HN:"18c3df", HR:"ff0000", HT:"00209f", HU:"388d00", IC:"ffcc00",
+  ID:"e70011", IE:"009a49", IL:"0038b8", IM:"ba0000", IN:"ff9933", IO:"000063", IQ:"ce1126", IR:"da0000",
+  IS:"003897", IT:"009246", JE:"cf142b", JM:"009900", JO:"ff0000", JP:"bc002d", KE:"bb0000", KG:"ff0000",
+  KH:"032ea1", KI:"e73e2d", KM:"239e46", KN:"c70000", KP:"c60000", KR:"0047a0", KW:"00d941", KY:"000066",
+  KZ:"00abc2", LA:"ce1126", LB:"ee161f", LC:"65cfff", LI:"ce1126", LK:"8d2029", LR:"cc0000", LS:"00209f",
+  LT:"006a44", LU:"ed2939", LV:"981e32", LY:"e70013", MA:"c1272d", MC:"f31830", MD:"de2110", ME:"c40308",
+  MF:"000091", MG:"fc3d32", MH:"003893", MK:"d20000", ML:"009a00", MM:"fecb00", MN:"da2032", MO:"00785e",
+  MP:"0071bc", MQ:"00a650", MR:"006233", MS:"012169", MT:"cf142b", MU:"ee2737", MV:"d21034", MW:"f41408",
+  MX:"006847", MY:"cc0000", MZ:"ffca00", NA:"c70000", NC:"009543", NE:"e05206", NF:"198200", NG:"008753",
+  NI:"0067c6", NL:"ae1c28", NO:"ed2939", NP:"ce0000", NR:"002170", NU:"fedd00", NZ:"00247d", OM:"ef2d29",
+  PA:"072357", PC:"003da5", PE:"d91023", PF:"de2010", PG:"ff0000", PH:"0038a8", PK:"0c590b", PL:"dc143c",
+  PM:"000091", PN:"00247d", PR:"ed0000", PS:"009900", PT:"ff0000", PW:"4aadd6", PY:"d52b1e", QA:"8d1b3d",
+  RE:"000091", RO:"00319c", RS:"c6363c", RU:"0039a6", RW:"00a1de", SA:"165d31", SB:"0000d6", SC:"d92223",
+  SD:"ff0000", SE:"005293", SG:"df0000", SH:"c8102e", SI:"0000bf", SJ:"ef2b2d", SK:"ee1c25", SL:"00cd00",
+  SM:"19b6ef", SN:"0b7226", SO:"40a6ff", SR:"377e3f", SS:"0f47af", ST:"12ad2b", SV:"0f47af", SX:"ed2939",
+  SY:"ce1126", SZ:"3e5eb9", TC:"002868", TD:"002664", TF:"002395", TG:"118600", TH:"a51931", TJ:"cc0000",
+  TK:"00247d", TL:"cb000f", TM:"00843d", TN:"e70013", TO:"c10000", TR:"e30a17", TT:"e00000", TV:"009fca",
+  TW:"ff0000", TZ:"009900", UA:"0057b8", UG:"ffe700", UM:"bd3d44", UN:"4b92db", US:"b22234", UY:"0038a8",
+  UZ:"1eb53a", VA:"ffe000", VC:"f4f100", VE:"ffcc00", VG:"000066", VI:"f4c53d", VN:"da251d", VU:"d21034",
+  WF:"000091", WS:"ce1126", XK:"244aa5", YE:"f10600", YT:"000091", ZA:"007847", ZM:"198a00", ZW:"006400",
+};
+
+const SERVER = "https://ais.openwaters.io";
+
+// Real passages, shown only in preview (tap the page, press P, or add #preview to the address).
+const PREVIEW = [
+  ["arriving", "CMA CGM ARCTIC", "MT"], ["departing", "YASA LEOPARD", "MH"],
+  ["departing", "OLEANDER", "MH"],
+  ["arriving", "COSCO CAMELLIA", "HK"],
+  ["arriving", "GLOVIS COSMOS", "KR"],
+  ["arriving", "HAFNIA LEOPARD", "SG"],
+  ["arriving", "SPAR CORONA", "NO"],
+  ["departing", "CMA CGM ARISTOTE", "MT"],
+  ["arriving", "ONE HAMMERSMITH", "PA"],
+  ["arriving", "MSC MOMBASA", "LR"],
+  ["arriving", "UHL FELICITY", "PT"],
+];
+
+const words = document.getElementById("words");
+const queue = [];
+let shownAt = 0, showing = false, previewing = false, previewIndex = 0;
+
+function fit() {
+  let low = 10, high = 1000;
+  while (high - low > 1) {
+    const size = (low + high) / 2;
+    words.style.fontSize = size + "px";
+    const fits = words.scrollWidth <= words.clientWidth && words.scrollHeight <= words.clientHeight;
+    if (fits) low = size; else high = size;
+  }
+  words.style.fontSize = Math.floor(low) + "px";
+}
+
+function textColor(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? "#111" : "#fff";
+}
+
+function show(lines, color) {
+  words.replaceChildren(...lines.map(text => {
+    const p = document.createElement("p");
+    p.textContent = text;
+    return p;
+  }));
+  document.body.style.background = color;
+  document.body.style.color = textColor(color);
+  fit();
+}
+
+function showShip({ direction, name, flag }) {
+  show([`Now ${direction}`, name], "#" + (FLAG_COLORS[flag] || "1c3f6e"));
+  shownAt = Date.now();
+  showing = true;
+}
+
+function tick() {
+  const age = Date.now() - shownAt;
+  if (previewing) {
+    if (age > 4000) showShip(PREVIEW[previewIndex++ % PREVIEW.length]);
+  } else if (queue.length && (!showing || age > SETTINGS.minShowSeconds * 1000)) {
+    showShip(queue.shift());
+  } else if (showing && age > SETTINGS.holdMinutes * MINUTE) {
+    showing = false;
+    showStatus();
+  }
+}
+
+// What to say between ships: "Listening" only while the feed is really coming in.
+function showStatus() {
+  if (!previewing && !showing) show([STATUS[status]], "#111111");
+  document.getElementById("mode").textContent =
+    previewing ? "Preview of past ships. Tap to stop. "
+    : status === "offline" ? "Can't reach the ship feed from here. Tap to preview past ships. "
+    : "";
+}
+
+function setStatus(next) {
+  if (next === status) return;
+  status = next;
+  showStatus();
+}
+
+function setPreview(on) {
+  previewing = on;
+  showing = false;
+  shownAt = 0;
+  showStatus();
+  tick();
+}
+
+// ---- The live feed ----------------------------------------------------------
+
+const tracker = new Tracker(SETTINGS);
+const STATUS = { connecting: "Connecting", listening: "Listening", offline: "Not connected" };
+let feed, status = "connecting", lastHeard = 0, lastTried = 0;
+
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+// A ship's name and type go out only every few minutes, so ask the network,
+// and ask again for a while if it hasn't heard them yet.
+async function announce(mmsi, direction) {
+  for (let i = 0; i < 10; i++) {
+    try {
+      const reply = await fetch(`${SERVER}/v1/vessels/${mmsi}`);
+      if (reply.ok) {
+        const ship = (await reply.json()).properties;
+        if (ship.name && ship.type) {
+          if (wanted(ship, SETTINGS)) queue.push({ direction, name: ship.name, flag: ship.flag });
+          return;
+        }
+      }
+    } catch (error) { console.warn("could not look up ship", mmsi, error); }
+    await wait(MINUTE);
+  }
+}
+
+function connect() {
+  feed?.close();
+  lastTried = Date.now();
+  try {
+    feed = new EventSource(`${SERVER}/v1/stream?bbox=${SETTINGS.watchBox.join(",")}`);
+  } catch (error) {         // some file previews forbid outside connections
+    console.warn("the ship feed is blocked here:", error.message);
+    setStatus("offline");
+    return;
+  }
+  // The browser retries small interruptions itself. "Closed" means that it gave up.
+  feed.onerror = ({ target }) => {
+    if (status === "connecting") setStatus("offline");
+    if (target === feed && target.readyState === EventSource.CLOSED) lastHeard = 0;
+  };
+  feed.onmessage = ({ data }) => {
+    lastHeard = Date.now();
+    setStatus("listening");
+    const event = JSON.parse(data);
+    if (event.msg_type !== "PositionReport") return;
+    const { Latitude: lat, Longitude: lon } = event.message;
+    const direction = tracker.position(event.mmsi, { time: Date.parse(event.time), lat, lon });
+    if (direction) announce(event.mmsi, direction);
+  };
+}
+
+// The harbor is never silent for two minutes, so silence means a lost connection.
+function checkFeed() {
+  const now = Date.now();
+  if (now - lastHeard < 2 * MINUTE) return;
+  if (status === "listening" || now - lastTried > 15000) setStatus("offline");
+  if (now - lastTried > 30000) connect();
+}
+
+addEventListener("resize", fit);
+addEventListener("keydown", e => { if (e.key === "p" || e.key === "P") setPreview(!previewing); });
+addEventListener("click", e => { if (!e.target.closest("a")) setPreview(!previewing); });
+addEventListener("hashchange", () => setPreview(location.hash === "#preview"));
+
+PREVIEW.forEach(([direction, name, flag], i) => PREVIEW[i] = { direction, name, flag });
+setPreview(location.hash === "#preview");
+document.fonts.ready.then(fit);
+setInterval(tick, 1000);
+setInterval(checkFeed, 5000);
+connect();
+</script>
+</body>
+</html>
