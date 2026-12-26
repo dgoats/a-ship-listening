@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>A Ship Listening: flags</title>
+<style>
+  body { margin: 0 auto; padding: 24px 16px 48px; max-width: 44rem; background: #111; color: #fff;
+         font: 17px/1.4 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { font-size: 40px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 12px; }
+  h2 { font-size: 24px; margin: 40px 0 8px; }
+  p { margin: 0 0 12px; color: #ccc; }
+  a { color: inherit; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid #444; }
+  th { font-size: 14px; color: #ccc; }
+  .n { text-align: right; font-variant-numeric: tabular-nums; }
+  th:last-child, td:last-child { padding-right: 0; }
+  #passages { font-size: 15px; }
+  @media (min-width: 600px) { .when { white-space: nowrap; } }
+</style>
+</head>
+<body>
+<h1>Flags through the Narrows</h1>
+<p id="about">Loading</p>
+<div id="tables" hidden>
+  <table>
+    <thead><tr><th>Flag</th><th class="n">Arriving</th><th class="n">Departing</th><th class="n">Total</th></tr></thead>
+    <tbody id="flags"></tbody>
+  </table>
+  <h2>Every passage</h2>
+  <table>
+    <thead><tr><th>When</th><th>Ship</th><th>Flag</th><th>Direction</th></tr></thead>
+    <tbody id="passages"></tbody>
+  </table>
+</div>
+<p style="margin-top:32px;font-size:13px">Ship positions: <a href="https://openwaters.io">Open Waters AIS</a>, <a href="https://www.aishub.net">AISHub</a> contributors.</p>
+<script>
+// tally.py writes this file every hour, on the branch named "tally".
+const TALLY = "https://raw.githubusercontent.com/dgoats/a-ship-listening/tally/tally.json";
+const NEW_YORK = { timeZone: "America/New_York" };
+const regions = new Intl.DisplayNames("en", { type: "region", style: "short" });
+const country = flag => flag === "HK" ? "Hong Kong" : regions.of(flag);
+const day = time => new Date(time).toLocaleDateString("en-US", { ...NEW_YORK, dateStyle: "long" });
+const minute = time => new Date(time).toLocaleString("en-US",
+  { ...NEW_YORK, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function addRow(body, cells, numbers) {
+  const row = document.getElementById(body).insertRow();
+  cells.forEach((text, i) => {
+    const cell = row.insertCell();
+    cell.textContent = text;
+    if (numbers && i) cell.className = "n";
+    if (!numbers && !i) cell.className = "when";
+  });
+}
+
+async function load() {
+  const reply = await fetch(TALLY, { cache: "no-cache" });
+  if (!reply.ok) throw new Error(reply.status);
+  const { since, updated, passages } = await reply.json();
+  const flags = {};
+  for (const { flag, direction } of passages) {
+    flags[flag] ??= { arriving: 0, departing: 0 };
+    flags[flag][direction]++;
+  }
+  Object.entries(flags)
+    .map(([flag, n]) => [country(flag), n.arriving, n.departing, n.arriving + n.departing])
+    .sort((a, b) => b[3] - a[3] || a[0].localeCompare(b[0]))
+    .forEach(cells => addRow("flags", cells, true));
+  for (const p of passages.toReversed()) {
+    addRow("passages", [minute(p.time), p.name || "Unnamed", country(p.flag), p.direction === "arriving" ? "Arriving" : "Departing"]);
+  }
+  document.getElementById("about").textContent =
+    `Ships under every flag but the United States that have passed beneath the Verrazzano since ${day(since)}. ` +
+    `Last checked ${minute(updated)}, New York time.`;
+  document.getElementById("tables").hidden = false;
+}
+load().catch(() => document.getElementById("about").textContent = "The list could not be loaded. Try again in a minute.");
+</script>
+</body>
+</html>

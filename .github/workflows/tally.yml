@@ -1,0 +1,27 @@
+# Counts passing ships of other countries, for the page at /?list
+name: Tally flags
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: tally
+jobs:
+  tally:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: tally
+          path: data
+      - run: python3 tally.py data/tally.json
+      - working-directory: data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tally.json
+          git commit -m "Update the tally"
+          git push
