@@ -24,6 +24,7 @@ CLEAR = 300             # metres past the bridge before a ship counts as having 
 MARGIN = 500            # metres either side of the towers, as positions can be minutes apart
 LONGEST_GAP = 2         # hours; across a longer silence a passage can't be told
 FORGET_AFTER = 3        # days since a ship was last in the harbor
+STILL = 500             # metres; a ship that has moved less than this needs no new look
 OVERLAP = 3             # hours of track to read again, for a passage that was under way
 
 
@@ -60,6 +61,11 @@ def from_bridge(lat, lon):
     x, y = (lon - west) * across, (lat - south) * 111120
     length = math.hypot(bx, by)
     return (bx * y - by * x) / length, (bx * x + by * y) / length, length
+
+
+def metres(a, b):
+    east = (a[1] - b[1]) * math.cos(math.radians(a[0]))
+    return math.hypot(a[0] - b[0], east) * 111120
 
 
 def passages(fixes):
@@ -104,15 +110,25 @@ def track(mmsi, since):
 
 def update(tally, now):
     ships = tally["ships"]
+    waiting = {mmsi for mmsi, ship in ships.items()
+               if parse(ship["checked"]) < parse(ship["seen"]) + timedelta(hours=OVERLAP)}
     for feature in get(f"/vessels?bbox={HARBOR}")["features"]:
         about = feature["properties"]
         flag = about.get("flag")
         if about.get("kind") != "vessel" or not flag or flag in AMERICAN:
             continue
-        ship = ships.setdefault(str(about["mmsi"]), {"checked": tally["since"]})
+        mmsi = str(about["mmsi"])
+        lon, lat = feature["geometry"]["coordinates"][:2]
+        ship = ships.setdefault(mmsi, {"checked": tally["since"]})
+        if "at" in ship and metres(ship["at"], (lat, lon)) < STILL:
+            waiting.discard(mmsi)
+            ship["checked"] = stamp(now)
+        else:
+            waiting.add(mmsi)
         ship["flag"] = flag
         ship["name"] = (about.get("name") or ship.get("name") or "").strip()
         ship["seen"] = stamp(now)
+        ship["now"] = [round(lat, 5), round(lon, 5)]
 
     def look(item):
         mmsi, ship = item
@@ -124,8 +140,8 @@ def update(tally, now):
             return mmsi, None           # try again from the same point next time
 
     with ThreadPoolExecutor(2) as pool:
-        results = list(pool.map(look, ships.items()))
-    if ships and all(found is None for _, found in results):
+        results = list(pool.map(look, [(mmsi, ships[mmsi]) for mmsi in sorted(waiting)]))
+    if results and all(found is None for _, found in results):
         sys.exit("no tracks could be read")
 
     for mmsi, found in results:
@@ -133,6 +149,7 @@ def update(tally, now):
             continue
         ship = ships[mmsi]
         ship["checked"] = stamp(now)
+        ship["at"] = ship["now"]
         for moment, direction in found:
             known = any(p["mmsi"] == mmsi and p["direction"] == direction
                         and abs(parse(p["time"]) - moment) < timedelta(minutes=30)
