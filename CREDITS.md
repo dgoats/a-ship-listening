@@ -40,3 +40,11 @@ so check whether a public performance license is needed for the compositions.
 ## Ship positions
 
 [Open Waters AIS](https://openwaters.io/ais/) and [AISHub](https://www.aishub.net) contributors.
+
+## Voice
+
+The speech is made in the browser by code and a model kept in `voice/`:
+
+- [Piper](https://github.com/rhasspy/piper) voice "kristin" (medium), trained by [Bryce Beattie](https://brycebeattie.com/files/tts/) on public domain [LibriVox](https://librivox.org) recordings; reduced-size copy from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+- [phonemizer.js](https://github.com/xenova/phonemizer.js) (Apache 2.0), which contains [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL 3.0)
+- [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT)

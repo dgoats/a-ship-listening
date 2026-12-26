@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Voice test</title>
+<style>
+  body { margin: 0; padding: 24px 16px; background: #003893; color: #fff; font: 18px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1 { font-size: 40px; letter-spacing: -0.02em; margin: 0 0 16px; }
+  button { display: block; width: 100%; margin: 20px 0 6px; padding: 18px; border: 0; border-radius: 0; background: #fff; color: #003893; font: bold 20px/1.2 inherit; font-family: inherit; text-align: left; }
+  p { margin: 0; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<h1>Voice test</h1>
+<p>Tap each one. No anthems play in tests 1 and 2.</p>
+<button id="phone">1. Your phone's own voice</button><p id="phoneSays"></p>
+<button id="page">2. The page's new voice</button><p id="pageSays"></p>
+<button id="both">3. The new voice over an anthem</button><p id="bothSays"></p>
+<script>
+const $ = id => document.getElementById(id);
+const LINE = "Now arriving: M S C Mombasa. Liberia. Nuts and bolts, board games, bananas, frozen vegetables, and lamps.";
+const ANTHEM = "https://upload.wikimedia.org/wikipedia/commons/transcoded/6/65/Liberia_National_Anthem.ogg/Liberia_National_Anthem.ogg.mp3";
+let audio, voiceReady = false;
+
+// 1. Deliberately plain: no audio set up at all if this is tapped first.
+$("phone").onclick = () => {
+  if (!window.speechSynthesis) return $("phoneSays").textContent = "This browser has no voice.";
+  speechSynthesis.cancel();
+  const speech = window.keep = new SpeechSynthesisUtterance(LINE);
+  const note = text => $("phoneSays").textContent = text + ` (${speechSynthesis.getVoices().length} voices)`;
+  note("Asked it to speak");
+  speech.onstart = () => note("It says it is speaking");
+  speech.onend = () => note("It says it finished");
+  speech.onerror = event => note("It refused: " + event.error);
+  speechSynthesis.speak(speech);
+};
+
+const worker = new Worker("../voice/worker.js", { type: "module" });
+const waiting = new Map();
+worker.onerror = event => $("pageSays").textContent = "Could not start: " + (event.message || "unknown error");
+worker.onmessage = ({ data }) => {
+  if (data.ready) { voiceReady = true; $("pageSays").textContent = "Ready"; }
+  else if (data.failed) $("pageSays").textContent = "Could not load: " + data.failed;
+  else { waiting.get(data.id)(data); waiting.delete(data.id); }
+};
+$("pageSays").textContent = "Loading the voice (about 35 MB)";
+
+let count = 0;
+function make(text) {
+  return new Promise(done => { waiting.set(++count, done); worker.postMessage({ id: count, text }); });
+}
+
+function begin() {
+  if (navigator.audioSession) navigator.audioSession.type = "playback";
+  audio ??= new AudioContext();
+  audio.resume();
+}
+
+async function sayLine(note) {
+  const began = Date.now();
+  note(voiceReady ? "Making the speech" : "Loading the voice, then it will speak");
+  const { samples, sampleRate, error } = await make(LINE);
+  if (error) return note("It failed: " + error);
+  const buffer = audio.createBuffer(1, samples.length, sampleRate);
+  buffer.copyToChannel(samples, 0);
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audio.destination);
+  source.start();
+  note(`Speaking (made in ${((Date.now() - began) / 1000).toFixed(1)} seconds)`);
+  return new Promise(done => source.onended = () => { note("Finished"); done(); });
+}
+
+$("page").onclick = () => { begin(); sayLine(text => $("pageSays").textContent = text); };
+
+$("both").onclick = async () => {
+  begin();
+  const note = text => $("bothSays").textContent = text;
+  note("Loading the anthem");
+  try {
+    const buffer = await audio.decodeAudioData(await (await fetch(ANTHEM)).arrayBuffer());
+    const music = audio.createBufferSource(), level = audio.createGain();
+    music.buffer = buffer;
+    level.gain.value = 0.2;
+    music.connect(level).connect(audio.destination);
+    music.start();
+    await sayLine(note);
+    music.stop(audio.currentTime + 1);
+  } catch (error) { note("It failed: " + error); }
+};
+</script>
+</body>
+</html>
