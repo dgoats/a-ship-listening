@@ -306,7 +306,7 @@ function kindOf({ name, type, length }) {
   return length >= 250 || lines.test(name) ? "container" : "bulk";
 }
 
-// Tugs are announced by name alone. Many of the harbor's push tugs broadcast type 57.
+// Tugs are announced by name alone, and ferries by name and "commuters". Many of the harbor's push tugs broadcast type 57.
 function isTug({ name, type }) {
   return [31, 32, 52, 57].includes(type) || /\b(MCALLISTER|MORAN|REINAUER|TURECAMO)$/.test(name);
 }
@@ -501,7 +501,7 @@ let voiceFailed = false;
 // doesn't depend on the voice of the phone or computer.
 let voiceWorker;
 try {
-  voiceWorker = new Worker("voice/worker.js", { type: "module" });
+  voiceWorker = new Worker("voice/worker.js?v=2", { type: "module" });
   voiceWorker.onerror = () => voiceFailed = true;
   voiceWorker.onmessage = ({ data }) => {
     if (data.failed) voiceFailed = true;
@@ -532,23 +532,24 @@ function announce(boats) {
     const { key, direction, name, flag } = ship;
     if (announced.get(key) === direction) continue;
     announced.set(key, direction);
-    say([`Now ${direction}: ${sayable(name)}`, !isTug(ship) && country(flag), !isTug(ship) && cargoOf(ship, direction)].filter(Boolean).join(". ") + ".");
+    const local = isTug(ship) || kindOf(ship) === "ferry";
+    say([`Now ${direction}`, sayable(name), !local && country(flag), !isTug(ship) && cargoOf(ship, direction)].filter(Boolean));
   }
 }
 
 // Speaks one thing at a time.
 let lineCount = 0;
-function say(text) {
-  toSay.push(text);
+function say(parts) {           // with a pause between the parts
+  toSay.push(parts);
   if (!speaking) sayNext();
 }
 
 function sayNext() {
-  const text = toSay.shift();
+  const parts = toSay.shift();
   speaking = null;
-  if (!text || voiceFailed) return duck(false);
+  if (!parts || voiceFailed) return duck(false);
   speaking = { id: ++lineCount };
-  voiceWorker.postMessage({ id: speaking.id, text });
+  voiceWorker.postMessage({ id: speaking.id, parts });
 }
 
 function playSpeech({ samples, sampleRate }) {

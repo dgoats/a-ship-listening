@@ -20,7 +20,7 @@
 <button id="both">3. The new voice over an anthem</button><p id="bothSays"></p>
 <script>
 const $ = id => document.getElementById(id);
-const LINE = "Now arriving: M S C Mombasa. Liberia. Nuts and bolts, board games, bananas, frozen vegetables, and lamps.";
+const LINE = ["Now arriving", "M S C Mombasa", "Liberia", "Nuts and bolts, board games, bananas, frozen vegetables, and lamps"];
 const ANTHEM = "https://upload.wikimedia.org/wikipedia/commons/transcoded/6/65/Liberia_National_Anthem.ogg/Liberia_National_Anthem.ogg.mp3";
 let audio, voiceReady = false;
 
@@ -28,7 +28,7 @@ let audio, voiceReady = false;
 $("phone").onclick = () => {
   if (!window.speechSynthesis) return $("phoneSays").textContent = "This browser has no voice.";
   speechSynthesis.cancel();
-  const speech = window.keep = new SpeechSynthesisUtterance(LINE);
+  const speech = window.keep = new SpeechSynthesisUtterance(LINE.join(". "));
   const note = text => $("phoneSays").textContent = text + ` (${speechSynthesis.getVoices().length} voices)`;
   note("Asked it to speak");
   speech.onstart = () => note("It says it is speaking");
@@ -37,7 +37,7 @@ $("phone").onclick = () => {
   speechSynthesis.speak(speech);
 };
 
-const worker = new Worker("../voice/worker.js", { type: "module" });
+const worker = new Worker("../voice/worker.js?v=2", { type: "module" });
 const waiting = new Map();
 worker.onerror = event => $("pageSays").textContent = "Could not start: " + (event.message || "unknown error");
 worker.onmessage = ({ data }) => {
@@ -48,8 +48,8 @@ worker.onmessage = ({ data }) => {
 $("pageSays").textContent = "Loading the voice (about 35 MB)";
 
 let count = 0;
-function make(text) {
-  return new Promise(done => { waiting.set(++count, done); worker.postMessage({ id: count, text }); });
+function make(parts) {
+  return new Promise(done => { waiting.set(++count, done); worker.postMessage({ id: count, parts }); });
 }
 
 function begin() {
