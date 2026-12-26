@@ -306,6 +306,11 @@ function kindOf({ name, type, length }) {
   return length >= 250 || lines.test(name) ? "container" : "bulk";
 }
 
+// Tugs are announced by name alone. Many of the harbor's push tugs broadcast type 57.
+function isTug({ name, type }) {
+  return [31, 32, 52, 57].includes(type) || /\b(MCALLISTER|MORAN|REINAUER|TURECAMO)$/.test(name);
+}
+
 function cargoOf(ship, direction) {
   const kind = CARGO[kindOf(ship)];
   if (!kind) return "";
@@ -527,7 +532,7 @@ function announce(boats) {
     const { key, direction, name, flag } = ship;
     if (announced.get(key) === direction) continue;
     announced.set(key, direction);
-    say([`Now ${direction}: ${sayable(name)}`, country(flag), cargoOf(ship, direction)].filter(Boolean).join(". ") + ".");
+    say([`Now ${direction}: ${sayable(name)}`, !isTug(ship) && country(flag), !isTug(ship) && cargoOf(ship, direction)].filter(Boolean).join(". ") + ".");
   }
 }
 
