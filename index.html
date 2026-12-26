@@ -32,20 +32,21 @@
 // ---- Settings -------------------------------------------------------------
 
 const SETTINGS = {
-  // Two lines cross the channel: under the Verrazzano, and level with Owl's Head.
-  // A ship that crosses the bridge and then Owl's Head is arriving; Owl's Head and
-  // then the bridge, departing. That text appears at the second line.
-  // Between the lines a ship is "in view", and its flag's music plays.
-  owlsHead: 40.6392,                                           // latitude of the top of Shore Road
+  // The text appears as a boat passes under the Verrazzano. Lines on either side of the
+  // bridge show which way it was going: from the south line to the bridge is arriving,
+  // from the north line to the bridge is departing.
   bridge: { west: [40.6040, -74.0543], east: [40.6094, -74.0363] },   // latitude, longitude
+  approach: 400,          // metres from the bridge to the line on either side
+
+  // Between the bridge and Owl's Head a boat is "in view", and its flag's music plays.
+  owlsHead: 40.6392,      // latitude of the top of Shore Road
 
   watchBox: [40.56, -74.10, 40.67, -74.00],                    // south, west, north, east
-  minLength: { cargo: 80, tanker: 80, passenger: 120 },        // metres; other kinds are ignored
   maxGapMinutes: 15,      // a ship unheard for longer than this starts afresh
   movingKnots: 1.5,       // ships at anchor swing slower than this and don't count as in view
   stillMinutes: 5,        // a ship this long at a standstill, or unheard, is no longer in view
   holdMinutes: 15,        // how long an arrival or departure stays up if nothing else happens
-  minShowSeconds: 60,     // how long it stays up before giving way to another ship
+  minShowSeconds: 30,     // how long it stays up before giving way to another ship
   fadeSeconds: 6,         // music fades in and out over this long
 };
 
@@ -53,23 +54,12 @@ const SETTINGS = {
 
 const MINUTE = 60000;
 
-function kindOf(type) {
-  if (type >= 60 && type <= 69) return "passenger";
-  if (type >= 70 && type <= 79) return "cargo";
-  if (type >= 80 && type <= 89) return "tanker";
-  return "other";
-}
-
-function wanted(ship, settings) {
-  const min = settings.minLength[kindOf(ship.type)];
-  if (min === undefined) return false;
-  // Ferries often leave out their length; freighters rarely do.
-  if (!ship.length) return kindOf(ship.type) !== "passenger";
-  return ship.length >= min;
-}
-
-function bridgeLatitude({ west, east }, lon) {
-  return west[0] + (east[0] - west[0]) * (lon - west[1]) / (east[1] - west[1]);
+// Metres north of the bridge, measured square to it. Negative is south.
+function metresNorth({ west, east }, { lat, lon }) {
+  const scale = 60 * 1852, squeeze = Math.cos(west[0] * Math.PI / 180);
+  const along = [(east[1] - west[1]) * squeeze, east[0] - west[0]];
+  const point = [(lon - west[1]) * squeeze, lat - west[0]];
+  return (along[0] * point[1] - along[1] * point[0]) / Math.hypot(...along) * scale;
 }
 
 function milesBetween(a, b) {
@@ -106,26 +96,28 @@ class Tracker {
     if (knots >= s.movingKnots) ship.movedAt = fix.time;
     ship.fix = fix;
 
-    // Between the lines nothing is decided. A ship that turns back there isn't announced.
-    const side = this.side(fix);
-    if (!side || side === ship.cameFrom) return null;
-    const crossedBoth = ship.cameFrom !== undefined;
-    ship.cameFrom = side;
-    if (!crossedBoth) return null;
+    // Remember the last outer line that the boat was beyond. Call it once, at the bridge,
+    // or at the far line if it was only drifting: anchored ships swing under the bridge.
+    const north = metresNorth(s.bridge, fix);
+    const side = north > 0 ? "north" : "south";
+    const beyond = Math.abs(north) >= s.approach;
+    const crossed = ship.cameFrom && ship.cameFrom !== side && (beyond || knots >= s.movingKnots);
+    if (beyond) ship.cameFrom = side;
+    else if (crossed) ship.cameFrom = undefined;
+    if (!crossed) return null;
     return side === "north" ? "arriving" : "departing";
   }
 
-  side({ lat, lon }) {
-    if (lat >= this.settings.owlsHead) return "north";
-    return lat <= bridgeLatitude(this.settings.bridge, lon) ? "south" : null;
+  isInView(fix) {
+    return fix.lat < this.settings.owlsHead && metresNorth(this.settings.bridge, fix) > 0;
   }
 
-  // The ships now under way between the two lines, in the order they came into view.
+  // The boats now under way between the bridge and Owl's Head, in the order they came into view.
   inView(now) {
     const oldest = now - this.settings.stillMinutes * MINUTE;
     const ids = [];
     for (const [mmsi, ship] of this.ships) {
-      const here = ship.fix && !this.side(ship.fix) && ship.fix.time > oldest && ship.movedAt > oldest;
+      const here = ship.fix && this.isInView(ship.fix) && ship.fix.time > oldest && ship.movedAt > oldest;
       if (!here) ship.enteredView = undefined;
       else { ship.enteredView ??= now; ids.push(mmsi); }
     }
@@ -299,7 +291,7 @@ function shipsInView() {
   for (const mmsi of tracker.inView(Date.now())) {
     const ship = details.get(mmsi);
     if (!ship) lookUp(mmsi);
-    else if (wanted(ship, SETTINGS)) ships.push(ship);
+    else ships.push(ship);
   }
   return ships;
 }
@@ -395,6 +387,8 @@ async function startVoice(file) {
 // ---- The live feed ----------------------------------------------------------
 
 const tracker = new Tracker(SETTINGS);
+// Large ships send the first kind of position, small boats the others.
+const POSITION_TYPES = ["PositionReport", "StandardClassBPositionReport", "ExtendedClassBPositionReport"];
 const STATUS = { connecting: "Connecting", listening: "Listening", offline: "Not connected" };
 let feed, status = "connecting", lastHeard = 0, lastTried = 0, catchingUp = false;
 
@@ -403,14 +397,14 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 const details = new Map();      // what each ship says about itself, once known
 const asking = new Set();
 
-// Radio noise can garble a ship's name or type, so check that they make sense.
+// Radio noise can garble a name, so check that it makes sense.
 function readDetails(p) {
-  const good = p.type > 0 && p.type < 100 && /^[A-Z0-9 .&'()+\/-]+$/i.test(p.name || "");
-  if (good) details.set(p.mmsi, { name: p.name, flag: p.flag, type: p.type, length: p.length });
+  const good = /^[A-Z0-9 .,&'#()+\/-]+$/i.test(p.name || "");
+  if (good) details.set(p.mmsi, { name: p.name, flag: p.flag });
   return good;
 }
 
-// Name and type go out only every few minutes, so ask the network,
+// Names go out only every few minutes, so ask the network,
 // and ask again for a while if it hasn't heard them yet.
 async function lookUp(mmsi) {
   if (asking.has(mmsi)) return;
@@ -428,7 +422,7 @@ async function lookUp(mmsi) {
 async function announce(mmsi, direction) {
   if (!details.has(mmsi)) await lookUp(mmsi);
   const ship = details.get(mmsi);
-  if (ship && wanted(ship, SETTINGS)) queue.push({ direction, ...ship });
+  if (ship) queue.push({ direction, ...ship });
 }
 
 // When the page opens or wakes up, read back what nearby ships have just done.
@@ -437,7 +431,7 @@ async function catchUp() {
   const reply = await fetch(`${SERVER}/v1/vessels?bbox=${SETTINGS.watchBox.join(",")}`, { signal: AbortSignal.timeout(15000) });
   if (!reply.ok) throw new Error(`ship list answered ${reply.status}`);
   const nearby = (await reply.json()).features.map(f => f.properties).filter(p =>
-    readDetails(p) && wanted(p, SETTINGS) && p.sog >= SETTINGS.movingKnots
+    readDetails(p) && p.sog >= SETTINGS.movingKnots
     && now - Date.parse(p.seen) < SETTINGS.maxGapMinutes * MINUTE);
   const from = new Date(now - 90 * MINUTE).toISOString();
   await Promise.all(nearby.map(async ({ mmsi }) => {
@@ -476,7 +470,7 @@ async function connect() {
     lastHeard = Date.now();
     setStatus("listening");
     const event = JSON.parse(data);
-    if (event.msg_type !== "PositionReport") return;
+    if (!POSITION_TYPES.includes(event.msg_type)) return;
     const { Latitude: lat, Longitude: lon, Sog } = event.message;
     const knots = Sog < 102.3 ? Sog : undefined;    // 102.3 means "not available"
     const direction = tracker.position(event.mmsi, { time: Date.parse(event.time), lat, lon, knots });
