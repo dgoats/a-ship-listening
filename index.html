@@ -15,6 +15,8 @@
     font-weight: 800; line-height: 0.98; letter-spacing: -0.03em;
   }
   #words p { margin: 0; }
+  #words .country { font-size: 0.5em; line-height: 1.3; }
+  #words p + .heading { margin-top: 0.4em; }
   #credit { position: fixed; left: 4vmin; bottom: 2vmin; margin: 0; font-size: 12px; }
   #credit a { color: inherit; }
   #mode, #sound, #demo { font-size: 16px; }
@@ -34,23 +36,21 @@
 // ---- Settings -------------------------------------------------------------
 
 const SETTINGS = {
-  // The text appears as a boat passes under the Verrazzano. Lines on either side of the
-  // bridge show which way it was going: from the south line to the bridge is arriving,
-  // from the north line to the bridge is departing.
+  // The stretch of water between two lines: the Verrazzano, and level with Owl's Head
+  // at the north end of the park. A boat that comes in under the bridge is "arriving"
+  // until it passes Owl's Head. One that comes in past Owl's Head is "departing" until
+  // it passes under the bridge. Its name shows and its flag's music plays all the while.
   bridge: { west: [40.6040, -74.0543], east: [40.6094, -74.0363] },   // latitude, longitude
-  approach: 400,          // metres from the bridge to the line on either side
+  owlsHead: 40.6392,                                                  // latitude
 
-  // Between the bridge and Owl's Head a boat is "in view", and its flag's music plays.
-  owlsHead: 40.6392,      // latitude of the top of Shore Road
-
-  watchBox: [40.56, -74.10, 40.67, -74.00],                    // south, west, north, east
-  maxGapMinutes: 15,      // a ship unheard for longer than this starts afresh
-  movingKnots: 1.5,       // ships at anchor swing slower than this and don't count as in view
-  stillMinutes: 7,        // a boat this long at a standstill, or unheard, is no longer in view
+  watchBox: [40.56, -74.10, 40.67, -74.00],   // south, west, north, east
+  movingKnots: 1.5,       // slower boats are at anchor or docked, and don't count
+  stillMinutes: 7,        // a boat this long at a standstill, or unheard, is dropped
   coastMinutes: 7,        // how long to carry an unheard boat forward at its last speed
-  holdMinutes: 10,        // how long an arrival or departure stays up if nothing else happens
-  minShowSeconds: 30,     // how long it stays up before giving way to another ship
-  fadeSeconds: 6,         // music fades in and out over this long
+  maxGapMinutes: 15,      // a boat unheard for longer than this starts afresh
+  turnMetres: 500,        // a boat that doubles back this far has changed direction
+  fadeInSeconds: 4,
+  fadeOutSeconds: 25,     // the name stays up until the music has faded
   demoSeconds: 15,        // how long the demo stays on each ship
 };
 
@@ -78,44 +78,63 @@ class Tracker {
     this.ships = new Map();
   }
 
-  // Takes a position {time, lat, lon, knots, course}; returns "arriving", "departing" or null.
+  // Takes a position {time, lat, lon, knots, course}.
   position(mmsi, fix) {
     const s = this.settings;
-    if (!(Math.abs(fix.lat) <= 90 && Math.abs(fix.lon) <= 180)) return null;
+    if (!(Math.abs(fix.lat) <= 90 && Math.abs(fix.lon) <= 180)) return;
     let ship = this.ships.get(mmsi);
     if (!ship) this.ships.set(mmsi, ship = {});
     const before = ship.fix;
-    if (before && fix.time <= before.time) return null;
+    if (before && fix.time <= before.time) return;
 
     if (before) {
       const hours = (fix.time - before.time) / (60 * MINUTE);
       const miles = milesBetween(before, fix);
-      if (miles / hours > 60) {                 // a corrupt position, not a ship
-        if (hours > 0.05) { ship.fix = fix; ship.cameFrom = undefined; }
-        return null;
+      if (miles / hours > 60) {                 // a corrupt position, not a boat
+        if (hours > 0.05) { ship.fix = fix; this.forget(ship); }
+        return;
       }
-      if (hours * 60 > s.maxGapMinutes && miles > 0.5) ship.cameFrom = undefined;
+      if (hours * 60 > s.maxGapMinutes && miles > 0.5) this.forget(ship);
+      ship.knots = fix.knots ?? miles / hours;
+    } else {
+      ship.knots = fix.knots ?? 0;
     }
-    const knots = fix.knots ?? (before ? milesBetween(before, fix) / ((fix.time - before.time) / (60 * MINUTE)) : 0);
-    if (knots >= s.movingKnots) ship.movedAt = fix.time;
     ship.fix = fix;
-
-    ship.knots = knots;
-    return this.cross(ship, fix, knots);
+    if (ship.knots >= s.movingKnots) {
+      if (fix.time - ship.movedAt > s.stillMinutes * MINUTE) this.forget(ship);   // it had stopped
+      ship.movedAt = fix.time;
+    }
+    const zone = this.zone(fix);
+    if (zone === "between") this.steer(ship, fix);
+    else { this.forget(ship); ship.cameFrom = zone; }
   }
 
-  // Remember the last outer line that the boat was beyond. Call it once, at the bridge,
-  // or at the far line if it was only drifting: anchored ships swing under the bridge.
-  cross(ship, place, knots) {
-    const s = this.settings;
-    const north = metresNorth(s.bridge, place);
-    const side = north > 0 ? "north" : "south";
-    const beyond = Math.abs(north) >= s.approach;
-    const crossed = ship.cameFrom && ship.cameFrom !== side && (beyond || knots >= s.movingKnots);
-    if (crossed) ship.cameFrom = undefined;
-    if (beyond && place === ship.fix) ship.cameFrom = side;     // only a real position counts here
-    if (!crossed) return null;
-    return side === "north" ? "arriving" : "departing";
+  forget(ship) {
+    ship.cameFrom = ship.direction = ship.furthest = undefined;
+  }
+
+  zone(place) {
+    if (metresNorth(this.settings.bridge, place) <= 0) return "south";
+    return place.lat >= this.settings.owlsHead ? "north" : "between";
+  }
+
+  // Work out which way a boat between the lines is going.
+  steer(ship, place) {
+    const north = metresNorth(this.settings.bridge, place);
+    if (!ship.direction) {
+      // It is known by the line it crossed. If it set out from between the lines, go by its heading.
+      if (ship.cameFrom) ship.direction = ship.cameFrom === "south" ? "arriving" : "departing";
+      else if (ship.knots >= this.settings.movingKnots && ship.fix.course !== undefined) {
+        ship.direction = Math.cos((ship.fix.course - 340) * Math.PI / 180) > 0 ? "arriving" : "departing";
+      } else return;
+      ship.furthest = north;
+    }
+    const sign = ship.direction === "arriving" ? 1 : -1;
+    if ((north - ship.furthest) * sign > 0) ship.furthest = north;
+    else if (Math.abs(north - ship.furthest) > this.settings.turnMetres) {
+      ship.direction = sign > 0 ? "departing" : "arriving";
+      ship.furthest = north;
+    }
   }
 
   // Around the bridge a boat is often heard only every five minutes, so between
@@ -131,32 +150,21 @@ class Tracker {
     };
   }
 
-  // Call this often. Returns [mmsi, direction] for boats that should now have crossed.
-  coast(now) {
-    const calls = [];
-    for (const [mmsi, ship] of this.ships) {
-      if (!ship.fix || !ship.cameFrom) continue;
-      const place = this.estimate(ship, now);
-      const direction = place !== ship.fix && this.cross(ship, place, ship.knots);
-      if (direction) calls.push([mmsi, direction]);
-    }
-    return calls;
-  }
-
-  isInView(fix) {
-    return fix.lat < this.settings.owlsHead && metresNorth(this.settings.bridge, fix) > 0;
-  }
-
-  // The boats now under way between the bridge and Owl's Head, in the order they came into view.
+  // The boats now under way between the lines, as [mmsi, direction], in the order they came in.
   inView(now) {
     const oldest = now - this.settings.stillMinutes * MINUTE;
-    const ids = [];
+    const boats = [];
     for (const [mmsi, ship] of this.ships) {
-      const here = ship.fix && this.isInView(this.estimate(ship, now)) && ship.fix.time > oldest && ship.movedAt > oldest;
-      if (!here) ship.enteredView = undefined;
-      else { ship.enteredView ??= now; ids.push(mmsi); }
+      let here = ship.fix && ship.fix.time > oldest && ship.movedAt > oldest;
+      if (here) {
+        const place = this.estimate(ship, now);
+        here = this.zone(place) === "between";
+        if (here && !ship.direction) this.steer(ship, place);
+      }
+      if (!here || !ship.direction) ship.enteredView = undefined;
+      else { ship.enteredView ??= now; boats.push([mmsi, ship.direction]); }
     }
-    return ids.sort((a, b) => this.ships.get(a).enteredView - this.ships.get(b).enteredView);
+    return boats.sort(([a], [b]) => this.ships.get(a).enteredView - this.ships.get(b).enteredView);
   }
 }
 </script>
@@ -255,8 +263,7 @@ const DEMO = [
 ];
 
 const words = document.getElementById("words");
-const queue = [];
-let shownAt = 0, showing = false, inDemo = false, demoIndex = 0, screen = "";
+let shownAt = 0, inDemo = false, demoIndex = 0, screen = "";
 
 function fit() {
   words.style.bottom = document.getElementById("credit").offsetHeight + 24 + "px";
@@ -285,6 +292,8 @@ function show(lines, color) {
   words.replaceChildren(...lines.map(text => {
     const p = document.createElement("p");
     p.textContent = text;
+    if (text.startsWith("Now ")) p.className = "heading";
+    if (countries.has(text)) p.className = "country";
     return p;
   }));
   document.body.style.background = color;
@@ -292,30 +301,54 @@ function show(lines, color) {
   fit();
 }
 
+// The country whose flag a boat flies, by name.
+const countries = new Set();
+const countryNames = new Intl.DisplayNames("en", { type: "region", style: "short", fallback: "none" });
+function country(flag) {
+  const spoken = { HK: "Hong Kong", MO: "Macao", US: "United States", GB: "United Kingdom" };
+  let name;
+  try { name = spoken[flag] ?? countryNames.of(flag); } catch { /* no flag given */ }
+  if (name) countries.add(name);
+  return name;
+}
+const lineFor = ({ name, flag }) => [name, country(flag)].filter(Boolean);
+
 const flagColor = flag => "#" + (FLAG_COLORS[flag] || "1c3f6e");
 
 function showShip({ direction, name, flag }) {
-  show([`Now ${direction}`, name], flagColor(flag));
+  show([`Now ${direction}:`, ...lineFor({ name, flag })], flagColor(flag));
   shownAt = Date.now();
-  showing = true;
 }
 
+const leaving = new Map();     // boats that have passed their last line, while their music fades
+
 function tick() {
-  for (const [mmsi, direction] of tracker.coast(Date.now())) announce(mmsi, direction);
-  const age = Date.now() - shownAt;
-  if (inDemo) return demoTick(age);
-  const ships = shipsInView();
-  play(ships.map(ship => ship.flag));
-  if (showing && age < SETTINGS.minShowSeconds * 1000) return;
-  if (queue.length) {
-    showShip(queue.shift());
-  } else if (ships.length) {
-    showing = false;
-    show(["Now passing", ...ships.map(ship => ship.name)], flagColor(ships.at(-1).flag));
-  } else if (!showing || age > SETTINGS.holdMinutes * MINUTE) {
-    showing = false;
-    show([STATUS[status]], "#111111");
+  const now = Date.now();
+  if (inDemo) return demoTick(now - shownAt);
+  const boats = boatsInView(now);
+  play(boats.map(boat => boat.flag));
+
+  for (const boat of boats) leaving.set(boat.mmsi, { ...boat, until: now + SETTINGS.fadeOutSeconds * 1000 });
+  for (const [mmsi, { until }] of leaving) if (until <= now) leaving.delete(mmsi);
+  for (const mmsi of announced.keys()) if (!leaving.has(mmsi)) announced.delete(mmsi);
+  announce(boats.map(boat => ({ key: boat.mmsi, ...boat })));
+  const shown = [...leaving.values()];
+  if (!shown.length) return show([STATUS[status]], "#111111");
+  const lines = ["arriving", "departing"].flatMap(direction => {
+    const names = shown.filter(boat => boat.direction === direction).flatMap(lineFor);
+    return names.length ? [`Now ${direction}:`, ...names] : [];
+  });
+  show(lines, flagColor((boats.at(-1) ?? shown.at(-1)).flag));
+}
+
+function boatsInView(now) {
+  const boats = [];
+  for (const [mmsi, direction] of tracker.inView(now)) {
+    const known = details.get(mmsi);
+    if (known) boats.push({ mmsi, direction, ...known });
+    else lookUp(mmsi);
   }
+  return boats;
 }
 
 // Shows one past ship at a time with its own anthem, for long enough to hear it.
@@ -324,24 +357,15 @@ function demoTick(age) {
   const loading = soundOn && current && !current.startedAt && !current.failed && age < 40000;
   const heard = Date.now() - Math.max(shownAt, current?.startedAt ?? 0);
   if (!demoIndex || (!loading && heard > SETTINGS.demoSeconds * 1000)) showShip(DEMO[demoIndex++ % DEMO.length]);
-  const { flag } = DEMO[(demoIndex - 1) % DEMO.length];
+  const { flag, direction, name } = DEMO[(demoIndex - 1) % DEMO.length];
   play([flag]);
+  announce([{ key: `demo ${demoIndex}`, direction, name, flag }]);
   const voice = voices.get(MUSIC[flag]);
   const country = new Intl.DisplayNames("en", { type: "region" }).of(flag);
   document.getElementById("mode").textContent = !soundOn ? "Demo. "
     : voice?.failed ? `Demo. Couldn't load the anthem: ${country}. `
     : voice?.startedAt && audio.state === "running" ? `Demo. Playing the anthem: ${country}. `
     : `Demo. Loading the anthem: ${country}. `;
-}
-
-function shipsInView() {
-  const ships = [];
-  for (const mmsi of tracker.inView(Date.now())) {
-    const ship = details.get(mmsi);
-    if (!ship) lookUp(mmsi);
-    else ships.push(ship);
-  }
-  return ships;
 }
 
 // "Listening" shows only while the feed is really coming in.
@@ -361,16 +385,19 @@ function setStatus(next) {
 }
 
 function setDemo(on) {
+  inDemo = true;
+  play([]);                   // a quick fade, either way
+  if (speaking.size) speechSynthesis.cancel();
   inDemo = on;
   demoIndex = 0;
-  showing = false;
+  announced.clear();
   shownAt = 0;
   showStatus();
 }
 
 // ---- Music --------------------------------------------------------------------
 
-let audio, master, soundOn = false;
+let audio, master, ducker, soundOn = false;
 const voices = new Map();       // recording -> { gain, source }
 
 // Browsers allow sound only after a tap or a key press.
@@ -380,11 +407,57 @@ function setSound(on) {
     if (navigator.audioSession) navigator.audioSession.type = "playback";   // iPhone: ignore the mute switch
     audio = new AudioContext();
     master = audio.createDynamicsCompressor();                              // keeps layers from distorting
-    master.connect(audio.destination);
+    ducker = audio.createGain();                                            // dips the music under the voice
+    master.connect(ducker).connect(audio.destination);
   }
-  if (on) audio.resume();
+  if (on) {
+    audio.resume();
+    // An iPhone lets the page speak later only if it first speaks during the tap.
+    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" "));
+  } else {
+    window.speechSynthesis?.cancel();
+    duck(false);
+  }
+  announced.clear();          // so that turning the sound on announces what is showing
   document.getElementById("sound").textContent = on ? "Sound on; tap to mute." : "Tap for sound.";
   tick();
+}
+
+// ---- Voice --------------------------------------------------------------------
+
+const announced = new Map();    // boat -> the direction last spoken for it
+const speaking = new Set();     // holding these keeps browsers from dropping them mid-sentence
+
+// Ship names arrive in capitals, which a voice may spell out letter by letter.
+// These are the parts that should be spelled; everything else is said as a word.
+const SPELLED = new Set(["MSC", "CMA", "CGM", "OOCL", "NYK", "APL", "HMM", "MOL", "YM", "NACC", "UHL", "DSI", "USS", "USCG", "NYC", "NYPD", "FDNY"]);
+const NUMERALS = { II: "2", III: "3", IV: "4", VI: "6", VII: "7", VIII: "8", IX: "9" };
+
+function sayable(name) {
+  return name.replace(/^[MS]\/?[VY] /, "").replace(/[._]/g, " ").trim().split(/\s+/).map(word => {
+    if (NUMERALS[word]) return NUMERALS[word];
+    if (SPELLED.has(word) || /^[B-DF-HJ-NP-TV-XZ]{2,3}$/.test(word)) return word.split("").join(" ");
+    return word.charAt(0) + word.slice(1).toLowerCase();
+  }).join(" ");
+}
+
+function announce(boats) {
+  if (!soundOn || !window.speechSynthesis) return;
+  for (const { key, direction, name, flag } of boats) {
+    if (announced.get(key) === direction) continue;
+    announced.set(key, direction);
+    const speech = new SpeechSynthesisUtterance([`Now ${direction}: ${sayable(name)}`, country(flag)].filter(Boolean).join(". ") + ".");
+    speech.lang = "en-US";
+    speech.rate = 0.9;
+    speech.onstart = () => duck(true);
+    speech.onend = speech.onerror = () => { speaking.delete(speech); if (!speaking.size) duck(false); };
+    speaking.add(speech);
+    speechSynthesis.speak(speech);
+  }
+}
+
+function duck(on) {
+  ducker?.gain.setTargetAtTime(on ? 0.2 : 1, audio.currentTime, on ? 0.15 : 0.6);
 }
 
 // Plays these countries' music together, fading voices in and out as the list changes.
@@ -394,22 +467,21 @@ function play(flags) {
   for (const file of wantedNow) if (!voices.has(file)) startVoice(file);
   for (const [file, voice] of voices) {
     if (wantedNow.has(file)) {
-      fade(voice, voice.startedAt ? 1 / Math.sqrt(wantedNow.size) : 0);
+      fade(voice, voice.startedAt ? 1 / Math.sqrt(wantedNow.size) : 0, SETTINGS.fadeInSeconds);
     } else {
-      fade(voice, 0);
-      voice.source?.stop(audio.currentTime + fadeSeconds());
+      const seconds = inDemo || !soundOn ? 2 : SETTINGS.fadeOutSeconds;
+      fade(voice, 0, seconds);
+      voice.source?.stop(audio.currentTime + seconds);
       voices.delete(file);
     }
   }
 }
 
-const fadeSeconds = () => inDemo ? 2 : SETTINGS.fadeSeconds;
-
-function fade(voice, level) {
+function fade(voice, level, seconds) {
   if (voice.level === level) return;
   voice.level = level;
   voice.gain.gain.cancelScheduledValues(audio.currentTime);
-  voice.gain.gain.setTargetAtTime(level, audio.currentTime, fadeSeconds() / 4);
+  voice.gain.gain.setTargetAtTime(level, audio.currentTime, seconds / 4);
 }
 
 async function startVoice(file) {
@@ -470,12 +542,6 @@ async function lookUp(mmsi) {
   asking.delete(mmsi);
 }
 
-async function announce(mmsi, direction) {
-  if (!details.has(mmsi)) await lookUp(mmsi);
-  const ship = details.get(mmsi);
-  if (ship) queue.push({ direction, ...ship });
-}
-
 // When the page opens or wakes up, read back what nearby ships have just done.
 async function catchUp() {
   const now = Date.now();
@@ -497,10 +563,9 @@ async function catchUp() {
     if (geometry?.type !== "LineString") return;
     geometry.coordinates.forEach(([lon, lat], i) => {
       const time = Date.parse(properties.times[i]);
-      const direction = tracker.position(mmsi, {
+      tracker.position(mmsi, {
         time, lat, lon, knots: properties.sog[i] ?? undefined, course: properties.cog[i] ?? undefined,
       });
-      if (direction && now - time < SETTINGS.holdMinutes * MINUTE) announce(mmsi, direction);
     });
   };
   // The network refuses a burst of requests, so ask for two tracks at a time.
@@ -534,8 +599,7 @@ async function connect() {
     const { Latitude: lat, Longitude: lon, Sog, Cog } = event.message;
     const knots = Sog < 102.3 ? Sog : undefined;    // 102.3 means "not available"
     const course = Cog < 360 ? Cog : undefined;     // and so does 360
-    const direction = tracker.position(event.mmsi, { time: Date.parse(event.time), lat, lon, knots, course });
-    if (direction) announce(event.mmsi, direction);
+    tracker.position(event.mmsi, { time: Date.parse(event.time), lat, lon, knots, course });
   };
 }
 
@@ -548,9 +612,14 @@ function checkFeed() {
 }
 
 addEventListener("resize", fit);
-addEventListener("keydown", e => { if (e.key === "p" || e.key === "P") { if (!inDemo) setSound(true); setDemo(!inDemo); } });
+addEventListener("keydown", e => { if (e.key === "p" || e.key === "P") { setDemo(!inDemo); if (inDemo) setSound(true); } });
 // Starting the demo also turns the sound on, since the tap allows it.
-document.getElementById("demo").addEventListener("click", () => { if (!inDemo) setSound(true); });
+document.getElementById("demo").addEventListener("click", e => {
+  e.preventDefault();
+  setDemo(!inDemo);
+  if (inDemo) setSound(true);
+  history.replaceState(null, "", inDemo ? "#demo" : location.pathname);
+});
 addEventListener("click", e => { if (!e.target.closest("a")) setSound(!soundOn); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && soundOn) audio.resume(); });
 addEventListener("hashchange", () => setDemo(location.hash === "#demo"));
