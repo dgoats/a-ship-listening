@@ -15,7 +15,6 @@
     font-weight: 800; line-height: 0.98; letter-spacing: -0.03em;
   }
   #words p { margin: 0; }
-  #words .country { font-size: 0.5em; line-height: 1.3; }
   #words p + .heading { margin-top: 0.4em; }
   #credit { position: fixed; left: 4vmin; bottom: 2vmin; margin: 0; font-size: 12px; }
   #credit a { color: inherit; }
@@ -293,7 +292,6 @@ function show(lines, color) {
     const p = document.createElement("p");
     p.textContent = text;
     if (text.startsWith("Now ")) p.className = "heading";
-    if (countries.has(text)) p.className = "country";
     return p;
   }));
   document.body.style.background = color;
@@ -301,22 +299,19 @@ function show(lines, color) {
   fit();
 }
 
-// The country whose flag a boat flies, by name.
-const countries = new Set();
+// The country whose flag a boat flies, as the voice says it.
 const countryNames = new Intl.DisplayNames("en", { type: "region", style: "short", fallback: "none" });
 function country(flag) {
   const spoken = { HK: "Hong Kong", MO: "Macao", US: "United States", GB: "United Kingdom" };
   let name;
   try { name = spoken[flag] ?? countryNames.of(flag); } catch { /* no flag given */ }
-  if (name) countries.add(name);
   return name;
 }
-const lineFor = ({ name, flag }) => [name, country(flag)].filter(Boolean);
 
 const flagColor = flag => "#" + (FLAG_COLORS[flag] || "1c3f6e");
 
 function showShip({ direction, name, flag }) {
-  show([`Now ${direction}:`, ...lineFor({ name, flag })], flagColor(flag));
+  show([`Now ${direction}`, name], flagColor(flag));
   shownAt = Date.now();
 }
 
@@ -335,8 +330,8 @@ function tick() {
   const shown = [...leaving.values()];
   if (!shown.length) return show([STATUS[status]], "#111111");
   const lines = ["arriving", "departing"].flatMap(direction => {
-    const names = shown.filter(boat => boat.direction === direction).flatMap(lineFor);
-    return names.length ? [`Now ${direction}:`, ...names] : [];
+    const names = shown.filter(boat => boat.direction === direction).map(boat => boat.name);
+    return names.length ? [`Now ${direction}`, ...names] : [];
   });
   show(lines, flagColor((boats.at(-1) ?? shown.at(-1)).flag));
 }
@@ -390,7 +385,7 @@ function setDemo(on) {
   if (speaking.size) speechSynthesis.cancel();
   inDemo = on;
   demoIndex = 0;
-  announced.clear();
+  for (const key of announced.keys()) if (String(key).startsWith("demo")) announced.delete(key);
   shownAt = 0;
   showStatus();
 }
@@ -418,14 +413,13 @@ function setSound(on) {
     window.speechSynthesis?.cancel();
     duck(false);
   }
-  announced.clear();          // so that turning the sound on announces what is showing
   document.getElementById("sound").textContent = on ? "Sound on; tap to mute." : "Tap for sound.";
   tick();
 }
 
 // ---- Voice --------------------------------------------------------------------
 
-const announced = new Map();    // boat -> the direction last spoken for it
+const announced = new Map();    // boat -> the direction last spoken for it, so each is read once
 const speaking = new Set();     // holding these keeps browsers from dropping them mid-sentence
 
 // Ship names arrive in capitals, which a voice may spell out letter by letter.
