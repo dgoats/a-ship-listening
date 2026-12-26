@@ -533,6 +533,15 @@ function sayNext(retry) {
   speech.lang = "en-US";
   speech.rate = 0.9;
   let started = false;
+  const askedAt = Date.now();
+  // The voice can stick, or give up at once without a sound. Clear it and try once more.
+  const failed = () => {
+    if (speech !== speaking) return;
+    speaking = null;
+    speechSynthesis.cancel();
+    if (retry) voiceBlocked = true;
+    setTimeout(() => { if (soundOn && !speaking) sayNext(retry ? undefined : text); }, 200);
+  };
   speech.onstart = () => {
     if (speech !== speaking) return;
     started = true;
@@ -541,19 +550,13 @@ function sayNext(retry) {
   };
   speech.onend = speech.onerror = () => {
     if (speech !== speaking) return;
+    if (!started && Date.now() - askedAt < 500) return failed();
     audio.resume();             // an iPhone can pause the music for the voice
     sayNext();
   };
   speechSynthesis.resume();     // Safari can be left paused after the page was in the background
   speechSynthesis.speak(speech);
-  // Safari's voice can also stick. If it hasn't begun, clear it and try once more.
-  setTimeout(() => {
-    if (speech !== speaking || started) return;
-    speaking = null;
-    speechSynthesis.cancel();
-    if (retry) voiceBlocked = true;
-    setTimeout(() => { if (soundOn && !speaking) sayNext(retry ? undefined : text); }, 200);
-  }, 3000);
+  setTimeout(() => { if (!started) failed(); }, 3000);
 }
 
 function hush() {
