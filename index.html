@@ -431,9 +431,7 @@ function demoTick(age) {
     : voice?.failed ? `Demo. Couldn't load the anthem: ${country}. `
     : voice?.startedAt && audio.state === "running" ? `Demo. Playing the anthem: ${country}. `
     : `Demo. Loading the anthem: ${country}. `;
-  if (soundOn && (voiceBlocked || !window.speechSynthesis)) {
-    document.getElementById("mode").textContent += "This browser isn't letting the page speak. ";
-  }
+  if (soundOn && voiceFailed) document.getElementById("mode").textContent += "Couldn't load the voice. ";
 }
 
 // "Listening" shows only while the feed is really coming in.
@@ -485,16 +483,24 @@ function setSound(on) {
   }
   document.getElementById("sound").textContent = on ? "Sound on; tap to mute." : "Tap for sound.";
   tick();
-  // An iPhone lets the page speak later only if it first speaks during the tap.
-  if (on && !speaking) say("Listening.");
 }
 
 // ---- Voice --------------------------------------------------------------------
 
 const announced = new Map();    // boat -> the direction last spoken for it, so each is read once
 const toSay = [];
-let speaking = null;            // the speech under way; holding it keeps browsers from dropping it
-let voiceBlocked = false;       // true once the browser has refused to speak
+let speaking = null;            // the line being made or spoken
+let voiceFailed = false;
+
+// The speech is made in the page by voice/worker.js and played like the music, so it
+// doesn't depend on the voice of the phone or computer.
+const voiceWorker = new Worker("voice/worker.js", { type: "module" });
+voiceWorker.onerror = () => voiceFailed = true;
+voiceWorker.onmessage = ({ data }) => {
+  if (data.failed) voiceFailed = true;
+  if (data.error) console.warn("could not speak", data.error);
+  if (speaking && data.id === speaking.id) data.samples ? playSpeech(data) : sayNext();
+};
 
 // Ship names arrive in capitals, which a voice may spell out letter by letter.
 // These are the parts that should be spelled; everything else is said as a word.
@@ -510,7 +516,7 @@ function sayable(name) {
 }
 
 function announce(boats) {
-  if (!soundOn || !window.speechSynthesis) return;
+  if (!soundOn) return;
   for (const ship of boats) {
     const { key, direction, name, flag } = ship;
     if (announced.get(key) === direction) continue;
@@ -520,48 +526,37 @@ function announce(boats) {
 }
 
 // Speaks one thing at a time.
+let lineCount = 0;
 function say(text) {
   toSay.push(text);
   if (!speaking) sayNext();
 }
 
-function sayNext(retry) {
-  const text = retry ?? toSay.shift();
+function sayNext() {
+  const text = toSay.shift();
   speaking = null;
-  if (!text) return duck(false);
-  const speech = speaking = new SpeechSynthesisUtterance(text);
-  speech.lang = "en-US";
-  speech.rate = 0.9;
-  let started = false;
-  const askedAt = Date.now();
-  // The voice can stick, or give up at once without a sound. Clear it and try once more.
-  const failed = () => {
-    if (speech !== speaking) return;
-    speaking = null;
-    speechSynthesis.cancel();
-    if (retry) voiceBlocked = true;
-    setTimeout(() => { if (soundOn && !speaking) sayNext(retry ? undefined : text); }, 200);
-  };
-  speech.onstart = () => {
-    if (speech !== speaking) return;
-    started = true;
-    voiceBlocked = false;
-    duck(true);
-  };
-  speech.onend = speech.onerror = () => {
-    if (speech !== speaking) return;
-    if (!started && Date.now() - askedAt < 500) return failed();
-    audio.resume();             // an iPhone can pause the music for the voice
-    sayNext();
-  };
-  speechSynthesis.resume();     // Safari can be left paused after the page was in the background
-  speechSynthesis.speak(speech);
-  setTimeout(() => { if (!started) failed(); }, 3000);
+  if (!text || voiceFailed) return duck(false);
+  speaking = { id: ++lineCount };
+  voiceWorker.postMessage({ id: speaking.id, text });
+}
+
+function playSpeech({ samples, sampleRate }) {
+  const line = speaking;
+  const buffer = audio.createBuffer(1, samples.length, sampleRate);
+  buffer.copyToChannel(samples, 0);
+  line.source = audio.createBufferSource();
+  line.source.buffer = buffer;
+  line.source.connect(audio.destination);
+  line.source.onended = () => { if (line === speaking) sayNext(); };
+  duck(true);
+  line.source.start(audio.currentTime + 0.3);
 }
 
 function hush() {
   toSay.length = 0;
-  if (speaking) { speaking = null; speechSynthesis.cancel(); }
+  const line = speaking;
+  speaking = null;
+  line?.source?.stop();
   duck(false);
 }
 
