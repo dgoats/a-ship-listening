@@ -51,7 +51,7 @@ const SETTINGS = {
   turnMetres: 500,        // a boat that doubles back this far has changed direction
   fadeInSeconds: 4,
   fadeOutSeconds: 25,     // the name stays up until the music has faded
-  demoSeconds: 15,        // how long the demo stays on each ship
+  demoSeconds: 25,        // how long the demo stays on each ship
 };
 
 // ---- Telling arrivals from departures --------------------------------------
@@ -248,18 +248,86 @@ const MUSIC = {
 
 const SERVER = "https://ais.openwaters.io";
 
+// ---- Cargo --------------------------------------------------------------------
+// What a ship might be carrying. Nobody broadcasts their real cargo, so the voice picks
+// five things at random from what the port trades in ships of that kind: "in" is read for
+// arrivals and "out" for departures. Edit these lists freely.
+//
+// The categories come from the Port Authority's trade tables for 2016 and 2024 (such as
+// furniture, beverages, wood pulp and scrap, salt, cement, orange juice and cobblestones)
+// and the Energy Information Administration's East Coast fuel tables. The everyday things
+// within each category are our own examples.
+const CARGO = {
+  container: {
+    in: ["sofas", "mattresses", "office chairs", "lamps", "kitchen cabinets", "plastic bags", "garden hoses",
+      "washing machines", "air conditioners", "laptops", "headphones", "electric fans", "red wine", "olive oil",
+      "sparkling water", "whiskey", "beer", "car parts", "bicycles", "nuts and bolts", "frying pans", "car tires",
+      "rubber boots", "printing paper", "cardboard boxes", "board games", "dolls", "soccer balls", "soap", "candles",
+      "canned tomatoes", "frozen vegetables", "bananas", "plywood"],
+    out: ["used cars", "truck parts", "waste paper", "flattened cardboard", "old newspapers", "wood pulp",
+      "plastic scrap", "plastic pellets", "logs", "lumber", "hardwood boards", "pumps", "engines", "animal feed",
+      "spent brewers' grain", "crushed aluminum cans", "aluminum scrap", "electric motors", "copper wire",
+      "steel scrap", "soybeans", "sunflower seeds", "hay", "empty containers"],
+  },
+  bulk: {
+    in: ["road salt", "cement", "cobblestones", "gypsum", "sand", "gravel", "fertilizer", "sulfur", "sugar", "steel beams"],
+    out: ["scrap iron", "shredded cars", "steel scrap", "soybeans", "corn", "wheat", "malt", "crushed stone"],
+  },
+  tanker: {
+    in: ["gasoline", "crude oil", "diesel", "jet fuel", "heating oil", "asphalt", "biodiesel", "propane",
+      "lubricating oil", "bunker fuel", "wax"],
+    out: ["diesel", "gasoline", "heating oil", "jet fuel", "kerosene", "asphalt", "lubricating oil", "bunker fuel"],
+  },
+  cars: {
+    in: ["sedans", "sport utility vehicles", "electric cars", "vans", "pickup trucks", "tractors", "excavators", "buses"],
+    out: ["used cars", "used trucks", "school buses", "tractors", "bulldozers", "fire engines", "motorcycles", "boats"],
+  },
+  cement: ["cement"],
+  juice: ["orange juice"],
+  sludge: ["sewage sludge"],       // the city's own small tankers
+  ferry: ["commuters"],
+  cruise: ["vacationers"],
+};
+
+// What kind of ship it is, from the type and length (in metres) it broadcasts, and its name.
+// Tugs, pilots, yachts, fishing boats and the rest have no kind, and nothing more is said.
+function kindOf({ name, type, length }) {
+  const tens = Math.floor(type / 10);
+  if (tens === 4 || tens === 6 || /^SEASTREAK|FERRY/.test(name)) return length >= 150 ? "cruise" : "ferry";
+  if (/^(RED HOOK|HUNTS POINT|PORT RICHMOND|ROCKAWAY)$/.test(name) && length >= 60) return "sludge";
+  if (tens === 8) return length >= 60 ? "tanker" : undefined;
+  if (/^(WEEKS|BUCHANAN)\b/.test(name)) return undefined;       // harbor barges that call themselves ships
+  const lines = /^(MSC|CMA CGM|OOCL|ONE|COSCO|MAERSK|EVER|ZIM|WAN HAI|YM|HMM|HYUNDAI|OLEANDER|SEABOARD|ATLANTIC S)\b|EXPRESS$/;
+  if (tens !== 7 && !(length >= 150 && lines.test(name))) return undefined;
+  if (length < 80) return undefined;
+  if (/^NACC /.test(name)) return "cement";
+  if (/^ORANGE |JUICE/.test(name)) return "juice";
+  if (/^(GLOVIS|HOEGH|MORNING|GRANDE|TOSCA|TORRENS) |HIGHWAY$| (ACE|LEADER)$/.test(name)) return "cars";
+  return length >= 250 || lines.test(name) ? "container" : "bulk";
+}
+
+function cargoOf(ship, direction) {
+  const kind = CARGO[kindOf(ship)];
+  if (!kind) return "";
+  if (Array.isArray(kind)) return `Carrying ${kind[0]}`;
+  const pool = [...kind[direction === "arriving" ? "in" : "out"]];
+  const five = Array.from({ length: 5 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return `Perhaps carrying ${five.slice(0, 4).join(", ")}, and ${five[4]}`;
+}
+
 // Real passages, shown only in the demo (press P, or add #demo to the address).
 const DEMO = [
-  ["arriving", "CMA CGM ARCTIC", "MT"],
-  ["arriving", "MSC MOMBASA", "LR"],
-  ["departing", "OLEANDER", "MH"],
-  ["arriving", "ONE HAMMERSMITH", "PA"],
-  ["arriving", "HAFNIA LEOPARD", "SG"],
-  ["departing", "NACC NEWYORKER", "PT"],
-  ["arriving", "COSCO CAMELLIA", "HK"],
-  ["arriving", "GLOVIS COSMOS", "KR"],
-  ["arriving", "SPAR CORONA", "NO"],
-  ["departing", "TUCKAHOE", "US"],
+  ["arriving", "CMA CGM ARCTIC", "MT", 79, 366],
+  ["departing", "NACC NEWYORKER", "PT", 70, 170],
+  ["arriving", "HAFNIA LEOPARD", "SG", 80, 183],
+  ["departing", "OLEANDER", "MH", 70, 120],
+  ["departing", "SEASTREAK HIGHLANDS", "US", 60, 42],
+  ["arriving", "SPAR CORONA", "NO", 70, 190],
+  ["arriving", "GLOVIS COSMOS", "KR", 70, 199],
+  ["departing", "TUCKAHOE", "US", 32, 30],
+  ["arriving", "MSC MOMBASA", "LR", 71, 272],
+  ["arriving", "ONE HAMMERSMITH", "PA", 70, 336],
+  ["arriving", "COSCO CAMELLIA", "HK", 71, 366],
 ];
 
 const words = document.getElementById("words");
@@ -353,9 +421,10 @@ function demoTick(age) {
   const loading = soundOn && current && !current.startedAt && !current.failed && age < 40000;
   const heard = Date.now() - Math.max(shownAt, current?.startedAt ?? 0);
   if (!demoIndex || (!loading && heard > SETTINGS.demoSeconds * 1000)) showShip(DEMO[demoIndex++ % DEMO.length]);
-  const { flag, direction, name } = DEMO[(demoIndex - 1) % DEMO.length];
+  const ship = DEMO[(demoIndex - 1) % DEMO.length];
+  const { flag } = ship;
   play([flag]);
-  announce([{ key: `demo ${demoIndex}`, direction, name, flag }]);
+  announce([{ key: `demo ${demoIndex}`, ...ship }]);
   const voice = voices.get(MUSIC[flag]);
   const country = new Intl.DisplayNames("en", { type: "region" }).of(flag);
   document.getElementById("mode").textContent = !soundOn ? "Demo. "
@@ -438,10 +507,12 @@ function sayable(name) {
 
 function announce(boats) {
   if (!soundOn || !window.speechSynthesis) return;
-  for (const { key, direction, name, flag } of boats) {
+  for (const ship of boats) {
+    const { key, direction, name, flag } = ship;
     if (announced.get(key) === direction) continue;
     announced.set(key, direction);
-    const speech = new SpeechSynthesisUtterance([`Now ${direction}: ${sayable(name)}`, country(flag)].filter(Boolean).join(". ") + ".");
+    const speech = new SpeechSynthesisUtterance(
+      [`Now ${direction}: ${sayable(name)}`, country(flag), cargoOf(ship, direction)].filter(Boolean).join(". ") + ".");
     speech.lang = "en-US";
     speech.rate = 0.9;
     speech.onstart = () => duck(true);
@@ -518,7 +589,7 @@ const asking = new Set();
 // Radio noise can garble a name, so check that it makes sense.
 function readDetails(p) {
   const good = /^[A-Z0-9 .,&'#()+\/-]+$/i.test(p.name || "");
-  if (good) details.set(p.mmsi, { name: p.name, flag: p.flag });
+  if (good) details.set(p.mmsi, { name: p.name, flag: p.flag, type: p.type, length: p.length });
   return good;
 }
 
@@ -619,7 +690,7 @@ addEventListener("click", e => { if (!e.target.closest("a")) setSound(!soundOn);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && soundOn) audio.resume(); });
 addEventListener("hashchange", () => setDemo(location.hash === "#demo"));
 
-DEMO.forEach(([direction, name, flag], i) => DEMO[i] = { direction, name, flag });
+DEMO.forEach(([direction, name, flag, type, length], i) => DEMO[i] = { direction, name, flag, type, length });
 setDemo(location.hash === "#demo");
 document.fonts.ready.then(fit);
 setInterval(tick, 1000);
