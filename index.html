@@ -309,10 +309,10 @@ function kindOf({ name, type, length }) {
 function cargoOf(ship, direction) {
   const kind = CARGO[kindOf(ship)];
   if (!kind) return "";
-  if (Array.isArray(kind)) return `Carrying ${kind[0]}`;
+  if (Array.isArray(kind)) return kind[0];
   const pool = [...kind[direction === "arriving" ? "in" : "out"]];
   const five = Array.from({ length: 5 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  return `Perhaps carrying ${five.slice(0, 4).join(", ")}, and ${five[4]}`;
+  return `${five.slice(0, 4).join(", ")}, and ${five[4]}`;
 }
 
 // Real passages, shown only in the demo (press P, or add #demo to the address).
