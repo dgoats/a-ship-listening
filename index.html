@@ -389,13 +389,13 @@ const leaving = new Map();     // boats that have passed their last line, while 
 function tick() {
   const now = Date.now();
   if (inDemo) return demoTick(now - shownAt);
-  const boats = boatsInView(now);
-  play(boats.map(boat => boat.flag));
+  const boats = boatsInView(now).map(boat => ({ key: boat.mmsi, ...boat }));
+  play(boats);
 
   for (const boat of boats) leaving.set(boat.mmsi, { ...boat, until: now + SETTINGS.fadeOutSeconds * 1000 });
   for (const [mmsi, { until }] of leaving) if (until <= now) leaving.delete(mmsi);
-  for (const mmsi of announced.keys()) if (!leaving.has(mmsi)) announced.delete(mmsi);
-  announce(boats.map(boat => ({ key: boat.mmsi, ...boat })));
+  for (const heard of [announced, turns]) for (const key of heard.keys()) if (!leaving.has(key)) heard.delete(key);
+  announce(boats);
   const shown = [...leaving.values()];
   if (!shown.length) return show([STATUS[status]], "#111111");
   const lines = ["arriving", "departing"].flatMap(direction => {
@@ -420,17 +420,20 @@ function demoTick(age) {
   const current = voices.get(MUSIC[DEMO[(demoIndex + DEMO.length - 1) % DEMO.length].flag]);
   const loading = soundOn && current && !current.startedAt && !current.failed && age < 40000;
   const heard = Date.now() - Math.max(shownAt, current?.startedAt ?? 0);
-  if (!demoIndex || (!loading && heard > SETTINGS.demoSeconds * 1000)) showShip(DEMO[demoIndex++ % DEMO.length]);
-  const ship = DEMO[(demoIndex - 1) % DEMO.length];
+  if (!demoIndex || (!loading && !speaking && heard > SETTINGS.demoSeconds * 1000)) showShip(DEMO[demoIndex++ % DEMO.length]);
+  const ship = { key: `demo ${demoIndex}`, ...DEMO[(demoIndex - 1) % DEMO.length] };
   const { flag } = ship;
-  play([flag]);
-  announce([{ key: `demo ${demoIndex}`, ...ship }]);
+  play([ship]);
+  announce([ship]);
   const voice = voices.get(MUSIC[flag]);
   const country = new Intl.DisplayNames("en", { type: "region" }).of(flag);
-  document.getElementById("mode").textContent = !soundOn ? "Demo. "
+  document.getElementById("mode").textContent = !soundOn || !voice ? "Demo. "
     : voice?.failed ? `Demo. Couldn't load the anthem: ${country}. `
     : voice?.startedAt && audio.state === "running" ? `Demo. Playing the anthem: ${country}. `
     : `Demo. Loading the anthem: ${country}. `;
+  if (soundOn && (voiceBlocked || !window.speechSynthesis)) {
+    document.getElementById("mode").textContent += "This browser isn't letting the page speak. ";
+  }
 }
 
 // "Listening" shows only while the feed is really coming in.
@@ -452,7 +455,7 @@ function setStatus(next) {
 function setDemo(on) {
   inDemo = true;
   play([]);                   // a quick fade, either way
-  if (speaking.size) speechSynthesis.cancel();
+  hush();
   inDemo = on;
   demoIndex = 0;
   for (const key of announced.keys()) if (String(key).startsWith("demo")) announced.delete(key);
@@ -477,20 +480,21 @@ function setSound(on) {
   }
   if (on) {
     audio.resume();
-    // An iPhone lets the page speak later only if it first speaks during the tap.
-    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" "));
   } else {
-    window.speechSynthesis?.cancel();
-    duck(false);
+    hush();
   }
   document.getElementById("sound").textContent = on ? "Sound on; tap to mute." : "Tap for sound.";
   tick();
+  // An iPhone lets the page speak later only if it first speaks during the tap.
+  if (on && !speaking) say("Listening.");
 }
 
 // ---- Voice --------------------------------------------------------------------
 
 const announced = new Map();    // boat -> the direction last spoken for it, so each is read once
-const speaking = new Set();     // holding these keeps browsers from dropping them mid-sentence
+const toSay = [];
+let speaking = null;            // the speech under way; holding it keeps browsers from dropping it
+let voiceBlocked = false;       // true once the browser has refused to speak
 
 // Ship names arrive in capitals, which a voice may spell out letter by letter.
 // These are the parts that should be spelled; everything else is said as a word.
@@ -511,36 +515,89 @@ function announce(boats) {
     const { key, direction, name, flag } = ship;
     if (announced.get(key) === direction) continue;
     announced.set(key, direction);
-    const speech = new SpeechSynthesisUtterance(
-      [`Now ${direction}: ${sayable(name)}`, country(flag), cargoOf(ship, direction)].filter(Boolean).join(". ") + ".");
-    speech.lang = "en-US";
-    speech.rate = 0.9;
-    speech.onstart = () => duck(true);
-    speech.onend = speech.onerror = () => { speaking.delete(speech); if (!speaking.size) duck(false); };
-    speaking.add(speech);
-    speechSynthesis.speak(speech);
+    say([`Now ${direction}: ${sayable(name)}`, country(flag), cargoOf(ship, direction)].filter(Boolean).join(". ") + ".");
   }
+}
+
+// Speaks one thing at a time.
+function say(text) {
+  toSay.push(text);
+  if (!speaking) sayNext();
+}
+
+function sayNext(retry) {
+  const text = retry ?? toSay.shift();
+  speaking = null;
+  if (!text) return duck(false);
+  const speech = speaking = new SpeechSynthesisUtterance(text);
+  speech.lang = "en-US";
+  speech.rate = 0.9;
+  let started = false;
+  speech.onstart = () => {
+    if (speech !== speaking) return;
+    started = true;
+    voiceBlocked = false;
+    duck(true);
+  };
+  speech.onend = speech.onerror = () => {
+    if (speech !== speaking) return;
+    audio.resume();             // an iPhone can pause the music for the voice
+    sayNext();
+  };
+  speechSynthesis.resume();     // Safari can be left paused after the page was in the background
+  speechSynthesis.speak(speech);
+  // Safari's voice can also stick. If it hasn't begun, clear it and try once more.
+  setTimeout(() => {
+    if (speech !== speaking || started) return;
+    speaking = null;
+    speechSynthesis.cancel();
+    if (retry) voiceBlocked = true;
+    setTimeout(() => { if (soundOn && !speaking) sayNext(retry ? undefined : text); }, 200);
+  }, 3000);
+}
+
+function hush() {
+  toSay.length = 0;
+  if (speaking) { speaking = null; speechSynthesis.cancel(); }
+  duck(false);
 }
 
 function duck(on) {
   ducker?.gain.setTargetAtTime(on ? 0.2 : 1, audio.currentTime, on ? 0.15 : 0.6);
 }
 
-// Plays these countries' music together, fading voices in and out as the list changes.
-// Two ships with the same music share one voice.
-function play(flags) {
-  const wantedNow = new Set(soundOn ? flags.map(flag => MUSIC[flag]).filter(Boolean) : []);
-  for (const file of wantedNow) if (!voices.has(file)) startVoice(file);
+// Plays the music of these boats' countries together, once through for each arrival or
+// departure, fading it out if the boat leaves first. A boat that comes in while its music
+// is already playing for another shares it.
+const turns = new Map();        // boat -> { direction, voice } for the music it has set off
+
+function play(boats) {
+  const live = new Set();
+  for (const { key, direction, flag } of soundOn ? boats : []) {
+    const file = MUSIC[flag];
+    if (!file) continue;
+    if (turns.get(key)?.direction !== direction) {
+      if (!voices.has(file)) startVoice(file);
+      turns.set(key, { direction, voice: voices.get(file) });
+    }
+    if (voices.get(file) === turns.get(key).voice) live.add(file);
+  }
   for (const [file, voice] of voices) {
-    if (wantedNow.has(file)) {
-      fade(voice, voice.startedAt ? 1 / Math.sqrt(wantedNow.size) : 0, SETTINGS.fadeInSeconds);
+    if (live.has(file)) {
+      fade(voice, voice.startedAt ? 1 / Math.sqrt(live.size) : 0, SETTINGS.fadeInSeconds);
     } else {
-      const seconds = inDemo || !soundOn ? 2 : SETTINGS.fadeOutSeconds;
+      const cutShort = inDemo || !soundOn;
+      const seconds = cutShort ? 2 : SETTINGS.fadeOutSeconds;
       fade(voice, 0, seconds);
       voice.source?.stop(audio.currentTime + seconds);
       voices.delete(file);
+      if (cutShort) forgetTurns(voice);       // it can play again when the sound comes back
     }
   }
+}
+
+function forgetTurns(voice) {
+  for (const [key, turn] of turns) if (turn.voice === voice) turns.delete(key);
 }
 
 function fade(voice, level, seconds) {
@@ -562,14 +619,17 @@ async function startVoice(file) {
     if (voices.get(file) !== voice) return;       // the ship left while this loaded
     voice.source = audio.createBufferSource();
     voice.source.buffer = buffer;
-    voice.source.loop = true;
+    voice.source.onended = () => { if (voices.get(file) === voice) voices.delete(file); };
     voice.source.connect(voice.gain);
     voice.source.start();
     voice.startedAt = Date.now();
   } catch (error) {
     console.warn("could not play music", file, error);
     voice.failed = true;
-    setTimeout(() => { if (voices.get(file) === voice) voices.delete(file); }, MINUTE);   // then try again
+    setTimeout(() => {                            // then try again
+      if (voices.get(file) === voice) voices.delete(file);
+      forgetTurns(voice);
+    }, MINUTE);
   }
 }
 
