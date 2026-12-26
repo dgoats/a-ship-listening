@@ -9,7 +9,6 @@
   body { margin: 0 auto; padding: 24px 16px 48px; max-width: 44rem; background: #111; color: #fff;
          font: 17px/1.4 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }
   h1 { font-size: 40px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 12px; }
-  h2 { font-size: 24px; margin: 40px 0 8px; }
   p { margin: 0 0 12px; color: #ccc; }
   a { color: inherit; }
   table { width: 100%; border-collapse: collapse; }
@@ -17,8 +16,6 @@
   th { font-size: 14px; color: #ccc; }
   .n { text-align: right; font-variant-numeric: tabular-nums; }
   th:last-child, td:last-child { padding-right: 0; }
-  #passages { font-size: 15px; }
-  @media (min-width: 600px) { .when { white-space: nowrap; } }
 </style>
 </head>
 <body>
@@ -29,15 +26,10 @@
     <thead><tr><th>Flag</th><th class="n">Arriving</th><th class="n">Departing</th><th class="n">Total</th></tr></thead>
     <tbody id="flags"></tbody>
   </table>
-  <h2>Every passage</h2>
-  <table>
-    <thead><tr><th>When</th><th>Ship</th><th>Flag</th><th>Direction</th></tr></thead>
-    <tbody id="passages"></tbody>
-  </table>
 </div>
 <p style="margin-top:32px;font-size:13px">Ship positions: <a href="https://openwaters.io">Open Waters AIS</a>, <a href="https://www.aishub.net">AISHub</a> contributors.</p>
 <script>
-// tally.py writes this file every hour, on the branch named "tally".
+// tally.py writes this file a few times an hour, on the branch named "tally".
 const TALLY = "https://raw.githubusercontent.com/dgoats/a-ship-listening/tally/tally.json";
 const NEW_YORK = { timeZone: "America/New_York" };
 const regions = new Intl.DisplayNames("en", { type: "region", style: "short" });
@@ -46,13 +38,12 @@ const day = time => new Date(time).toLocaleDateString("en-US", { ...NEW_YORK, da
 const minute = time => new Date(time).toLocaleString("en-US",
   { ...NEW_YORK, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-function addRow(body, cells, numbers) {
-  const row = document.getElementById(body).insertRow();
+function addRow(cells) {
+  const row = document.getElementById("flags").insertRow();
   cells.forEach((text, i) => {
     const cell = row.insertCell();
     cell.textContent = text;
-    if (numbers && i) cell.className = "n";
-    if (!numbers && !i) cell.className = "when";
+    if (i) cell.className = "n";
   });
 }
 
@@ -68,10 +59,7 @@ async function load() {
   Object.entries(flags)
     .map(([flag, n]) => [country(flag), n.arriving, n.departing, n.arriving + n.departing])
     .sort((a, b) => b[3] - a[3] || a[0].localeCompare(b[0]))
-    .forEach(cells => addRow("flags", cells, true));
-  for (const p of passages.toReversed()) {
-    addRow("passages", [minute(p.time), p.name || "Unnamed", country(p.flag), p.direction === "arriving" ? "Arriving" : "Departing"]);
-  }
+    .forEach(addRow);
   document.getElementById("about").textContent =
     `Ships under every flag but the United States that have passed beneath the Verrazzano since ${day(since)}. ` +
     `Last checked ${minute(updated)}, New York time.`;

@@ -2,7 +2,7 @@
 name: Tally flags
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "7,27,47 * * * *"       # GitHub often runs these late or skips one
   workflow_dispatch:
 permissions:
   contents: write

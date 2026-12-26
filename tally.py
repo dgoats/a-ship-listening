@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Counts the ships of other countries that pass under the Verrazzano Bridge.
 
-GitHub runs this every hour (.github/workflows/tally.yml). It keeps its results in
+GitHub runs this about three times an hour (.github/workflows/tally.yml). It keeps its results in
 tally.json, on the branch named "tally", and the page at /?list shows them.
 
 Usage: tally.py path/to/tally.json
