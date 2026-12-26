@@ -494,13 +494,19 @@ let voiceFailed = false;
 
 // The speech is made in the page by voice/worker.js and played like the music, so it
 // doesn't depend on the voice of the phone or computer.
-const voiceWorker = new Worker("voice/worker.js", { type: "module" });
-voiceWorker.onerror = () => voiceFailed = true;
-voiceWorker.onmessage = ({ data }) => {
-  if (data.failed) voiceFailed = true;
-  if (data.error) console.warn("could not speak", data.error);
-  if (speaking && data.id === speaking.id) data.samples ? playSpeech(data) : sayNext();
-};
+let voiceWorker;
+try {
+  voiceWorker = new Worker("voice/worker.js", { type: "module" });
+  voiceWorker.onerror = () => voiceFailed = true;
+  voiceWorker.onmessage = ({ data }) => {
+    if (data.failed) voiceFailed = true;
+    if (data.error) console.warn("could not speak", data.error);
+    if (speaking && data.id === speaking.id) data.samples ? playSpeech(data) : sayNext();
+  };
+} catch (error) {               // a saved copy of the page, opened as a file
+  console.warn("could not start the voice", error);
+  voiceFailed = true;
+}
 
 // Ship names arrive in capitals, which a voice may spell out letter by letter.
 // These are the parts that should be spelled; everything else is said as a word.
