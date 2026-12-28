@@ -59,7 +59,8 @@ function show({ since, passages }, note) {
     .sort((a, b) => b[3] - a[3] || a[0].localeCompare(b[0]))
     .forEach(addRow);
   document.getElementById("about").textContent =
-    `Ships under every flag but the United States that have passed beneath the Verrazzano since ${day(since)}. ${note}`;
+    `Ships under every flag but the United States that have passed beneath the Verrazzano since ${day(since)}. ${note}`
+    + (since < "2027" ? " This is a test count. The count for 2027 starts at 12:01 AM on January 1." : "");
   document.getElementById("tables").hidden = false;
 }
 
@@ -72,6 +73,7 @@ const BRIDGE = [40.6040, -74.0543, 40.6094, -74.0363];   // west tower, then eas
 const AMERICAN = ["US", "PR", "VI", "GU", "AS", "MP"];
 const CLEAR = 300, MARGIN = 500, STILL = 500;      // metres
 const MINUTE = 60000, HOUR = 60 * MINUTE;
+const END = Date.parse("2028-01-01T05:01:00Z");    // a full year, New York time
 
 function metres(a, b) {
   return Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111120;
@@ -117,7 +119,7 @@ function findPassages(fixes) {
 }
 
 async function ask(path) {
-  for (const wait of [3000, 10000, 0]) {
+  for (const wait of [5000, 25000, 40000, 0]) {   // it allows 12 tracks a minute
     const reply = await fetch(SERVER + path);
     if (reply.ok) return reply.json();
     if (reply.status === 404) return null;
@@ -127,16 +129,19 @@ async function ask(path) {
 }
 
 async function catchUp(tally) {
+  const since = Date.parse(tally.since);
+  // Only ships that may have gone through are looked at, to spare the feed: those that have
+  // changed sides of the bridge, and those last heard inside that have gone quiet.
+  const inside = ([lat, lon]) => fromBridge(lat, lon)[0] > 0;
   const look = new Map();                          // ships to look at -> { from, flag }
   for (const [mmsi, ship] of Object.entries(tally.ships)) {
-    const checked = Date.parse(ship.checked);
-    if (checked < Date.parse(ship.seen) + 3 * HOUR) look.set(mmsi, { from: checked, flag: ship.flag });
+    if (ship.at && inside(ship.at)) look.set(mmsi, { from: Date.parse(ship.checked), flag: ship.flag });
   }
   for (const { geometry, properties: { mmsi, kind, flag } } of (await ask(`/vessels?bbox=${HARBOR}`)).features) {
     if (kind !== "vessel" || !flag || AMERICAN.includes(flag)) continue;
     const [lon, lat] = geometry.coordinates;
     const known = tally.ships[mmsi];
-    if (known?.at && metres(known.at, [lat, lon]) < STILL) look.delete(String(mmsi));
+    if (inside([lat, lon]) === (known?.at ? inside(known.at) : false)) look.delete(String(mmsi));
     else look.set(String(mmsi), { from: Date.parse(known?.checked ?? tally.updated), flag });
   }
 
@@ -145,16 +150,18 @@ async function catchUp(tally) {
   async function work() {
     for (let next; (next = queue.shift());) {
       const [mmsi, { from, flag }] = next;
-      const start = new Date(Math.max(from - 3 * HOUR, Date.parse(tally.since))).toISOString().slice(0, 19) + "Z";
+      const start = new Date(Math.max(from, since) - 3 * HOUR);
+      const minutes = Date.now() - start < 15 * HOUR ? 1 : 10;    // at most 1,000 positions come back
       try {
-        const track = await ask(`/vessels/${mmsi}/track?interval=1m&from=${start}`);
+        const track = await ask(`/vessels/${mmsi}/track?interval=${minutes}m&from=${start.toISOString().slice(0, 19)}Z`);
         if (!track?.geometry) continue;
-        const points = track.geometry.type === "MultiLineString" ? track.geometry.coordinates.flat() : track.geometry.coordinates;
+        const { type, coordinates } = track.geometry;
+        const points = type === "Point" ? [coordinates] : type === "MultiLineString" ? coordinates.flat() : coordinates;
         const fixes = track.properties.times.map((time, i) => [Date.parse(time), points[i][1], points[i][0]]);
         for (const { time, direction } of findPassages(fixes.sort((a, b) => a[0] - b[0]))) {
           const counted = passages.some(p => p.mmsi === mmsi && p.direction === direction
             && Math.abs(Date.parse(p.time) - time) < 30 * MINUTE);
-          if (!counted) passages.push({ time: new Date(time).toISOString(), flag, direction, mmsi });
+          if (!counted && time >= since && time < END) passages.push({ time: new Date(time).toISOString(), flag, direction, mmsi });
         }
       } catch (error) { missed++; console.warn("could not check ship", mmsi, error); }
     }

@@ -14,8 +14,12 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+
+# The count runs for all of 2027, New York time. Anything before that is a test, which is
+# put aside in test-count.json when the year begins.
+START = datetime(2027, 1, 1, 5, 1, tzinfo=timezone.utc)     # 12:01 AM in New York
+END = datetime(2028, 1, 1, 5, 1, tzinfo=timezone.utc)
 
 SERVER = "https://ais.openwaters.io/v1"
 HARBOR = "40.0,-74.5,41.0,-73.2"            # south, west, north, east
@@ -24,7 +28,8 @@ AMERICAN = {"US", "PR", "VI", "GU", "AS", "MP"}
 CLEAR = 300             # metres past the bridge before a ship counts as having passed it
 MARGIN = 500            # metres either side of the towers, as positions can be minutes apart
 LONGEST_GAP = 2         # hours; across a longer silence a passage can't be told
-FORGET_AFTER = 3        # days since a ship was last in the harbor
+FORGET_AFTER = 7        # days to keep looking for a ship that has gone quiet
+PACE = 5.5              # seconds between tracks; the feed allows 12 a minute
 STILL = 500             # metres; a ship that has moved less than this needs no new look
 OVERLAP = 3             # hours of track to read again, for a passage that was under way
 
@@ -40,6 +45,7 @@ def get(path):
                 return None
             if wait is None or error.code not in (429, 500, 502, 503, 504):
                 raise
+            wait = max(wait, min(int(error.headers.get("Retry-After") or 0), 120))
         except (urllib.error.URLError, TimeoutError):
             if wait is None:
                 raise
@@ -98,21 +104,30 @@ def passages(fixes):
     return found
 
 
-def track(mmsi, since):
-    reply = get(f"/vessels/{mmsi}/track?interval=1m&from={stamp(since)}")
+def track(mmsi, since, now):
+    # The feed returns at most 1,000 positions, so a longer time is read in larger steps.
+    minutes = next(step for step in (1, 5, 10, 20, 60) if step == 60 or (now - since) < timedelta(minutes=900 * step))
+    reply = get(f"/vessels/{mmsi}/track?interval={minutes}m&from={stamp(since)}")
     if not reply or not reply.get("geometry"):
         return []
     times = reply["properties"]["times"]
     points = reply["geometry"]["coordinates"]
     if reply["geometry"]["type"] == "MultiLineString":
         points = [point for line in points for point in line]
+    if reply["geometry"]["type"] == "Point":        # heard only once
+        points = [points]
     return sorted((parse(t), p[1], p[0]) for t, p in zip(times, points))
 
 
+def in_harbor(lat, lon):
+    south, west, north, east = map(float, HARBOR.split(","))
+    return south <= lat <= north and west <= lon <= east
+
+
 def update(tally, now):
-    ships = tally["ships"]
-    waiting = {mmsi for mmsi, ship in ships.items()
-               if parse(ship["checked"]) < parse(ship["seen"]) + timedelta(hours=OVERLAP)}
+    since, ships = parse(tally["since"]), tally["ships"]
+    # A ship that has gone quiet is looked for until its track shows that it has left.
+    waiting = {mmsi for mmsi, ship in ships.items() if not ship.get("left")}
     for feature in get(f"/vessels?bbox={HARBOR}")["features"]:
         about = feature["properties"]
         flag = about.get("flag")
@@ -129,53 +144,67 @@ def update(tally, now):
         ship["flag"] = flag
         ship["name"] = (about.get("name") or ship.get("name") or "").strip()
         ship["seen"] = stamp(now)
-        ship["now"] = [round(lat, 5), round(lon, 5)]
+        ship["left"] = False
 
-    def look(item):
-        mmsi, ship = item
-        since = max(parse(ship["checked"]) - timedelta(hours=OVERLAP), parse(tally["since"]))
+    read = 0
+    for mmsi in sorted(waiting):
+        ship = ships[mmsi]
+        began = time.monotonic()
         try:
-            return mmsi, passages(track(mmsi, since))
+            fixes = track(mmsi, max(parse(ship["checked"]), since) - timedelta(hours=OVERLAP), now)
         except (urllib.error.URLError, TimeoutError) as error:
             print(f"could not read the track of {ship['name']}: {error}")
-            return mmsi, None           # try again from the same point next time
-
-    with ThreadPoolExecutor(2) as pool:
-        results = list(pool.map(look, [(mmsi, ships[mmsi]) for mmsi in sorted(waiting)]))
-    if results and all(found is None for _, found in results):
-        sys.exit("no tracks could be read")
-
-    for mmsi, found in results:
-        if found is None:
-            continue
-        ship = ships[mmsi]
-        ship["checked"] = stamp(now)
-        ship["at"] = ship["now"]
-        for moment, direction in found:
+            continue                    # try again from the same point next time
+        read += 1
+        for moment, direction in passages(fixes):
             known = any(p["mmsi"] == mmsi and p["direction"] == direction
                         and abs(parse(p["time"]) - moment) < timedelta(minutes=30)
                         for p in tally["passages"])
-            if not known:
+            if since <= moment < END and not known:
                 tally["passages"].append({"time": stamp(moment), "name": ship["name"],
                                           "flag": ship["flag"], "direction": direction, "mmsi": mmsi})
                 print(stamp(moment), direction, ship["name"], ship["flag"])
+        if fixes:
+            # Go on from the last position heard: anything after it is still to come.
+            last, lat, lon = fixes[-1]
+            ship["checked"] = stamp(last)
+            ship["at"] = [round(lat, 5), round(lon, 5)]
+            ship["left"] = not in_harbor(lat, lon)
+        time.sleep(max(0, PACE - (time.monotonic() - began)))
+    if waiting and not read:
+        sys.exit("no tracks could be read")
+
     tally["passages"].sort(key=lambda p: p["time"])
     tally["ships"] = {mmsi: ship for mmsi, ship in ships.items()
-                      if now - parse(ship["seen"]) < timedelta(days=FORGET_AFTER)}
+                      if not ship.get("left") and now - parse(ship["seen"]) < timedelta(days=FORGET_AFTER)}
     tally["updated"] = stamp(now)
+
+
+def save(path, tally):
+    with open(path + ".new", "w") as file:
+        json.dump(tally, file, indent=1, ensure_ascii=False)
+    os.replace(path + ".new", path)
 
 
 def main(path):
     now = datetime.now(timezone.utc)
+    if now > END + timedelta(days=2):
+        return print("the year is over")
     if os.path.exists(path):
         with open(path) as file:
             tally = json.load(file)
     else:
         tally = {"since": stamp(now), "updated": None, "passages": [], "ships": {}}
+    if parse(tally["since"]) < START <= now:
+        update(tally, now)
+        tally["passages"] = [p for p in tally["passages"] if parse(p["time"]) < START]
+        save(os.path.join(os.path.dirname(path), "test-count.json"), tally)
+        for ship in tally["ships"].values():
+            ship.pop("at", None)
+            ship["checked"] = stamp(START)
+        tally = {"since": stamp(START), "updated": stamp(START), "passages": [], "ships": tally["ships"]}
     update(tally, now)
-    with open(path + ".new", "w") as file:
-        json.dump(tally, file, indent=1, ensure_ascii=False)
-    os.replace(path + ".new", path)
+    save(path, tally)
     print(len(tally["passages"]), "passages since", tally["since"])
 
 
