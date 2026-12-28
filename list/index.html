@@ -27,7 +27,7 @@
     <tbody id="flags"></tbody>
   </table>
 </div>
-<p style="margin-top:32px;font-size:13px">Ship positions: <a href="https://openwaters.io">Open Waters AIS</a>, <a href="https://www.aishub.net">AISHub</a> contributors.</p>
+<p style="margin-top:32px;font-size:13px">Ship positions: <a href="https://openwaters.io">Open Waters AIS</a>, <a href="https://www.aishub.net">AISHub</a> contributors.<br><span id="updated"></span></p>
 <script>
 // tally.py writes this file a few times an hour, on the branch named "tally".
 const TALLY = "https://raw.githubusercontent.com/dgoats/a-ship-listening/tally/tally.json";
@@ -47,7 +47,7 @@ function addRow(cells) {
   });
 }
 
-function show({ since, passages }, note) {
+function show({ since, passages }, updated) {
   const flags = {};
   for (const { flag, direction } of passages) {
     flags[flag] ??= { arriving: 0, departing: 0 };
@@ -59,8 +59,9 @@ function show({ since, passages }, note) {
     .sort((a, b) => b[3] - a[3] || a[0].localeCompare(b[0]))
     .forEach(addRow);
   document.getElementById("about").textContent =
-    `Ships under every flag but the United States that have passed beneath the Verrazzano since ${day(since)}. ${note}`
+    `Ships under every flag but the United States that have passed beneath the Verrazzano since ${day(since)}.`
     + (since < "2027" ? " This is a test count. The count for 2027 starts at 12:01 AM on January 1." : "");
+  document.getElementById("updated").textContent = `Last updated: ${minute(updated)}, New York time`;
   document.getElementById("tables").hidden = false;
 }
 
@@ -174,14 +175,12 @@ async function load() {
   const reply = await fetch(TALLY, { cache: "no-cache" });
   if (!reply.ok) throw new Error(reply.status);
   const tally = await reply.json();
-  show(tally, "Checking for ships in the last few hours.");
+  show(tally, tally.updated);
   try {
     const { passages, missed } = await catchUp(tally);
-    show({ ...tally, passages }, missed ? "Some recent ships could not be checked."
-      : `Up to date at ${minute(Date.now())}, New York time.`);
+    show({ ...tally, passages }, missed ? tally.updated : Date.now());
   } catch (error) {
     console.warn("could not catch up", error);
-    show(tally, `Last checked ${minute(tally.updated)}, New York time.`);
   }
 }
 load().catch(() => document.getElementById("about").textContent = "The list could not be loaded. Try again in a minute.");
