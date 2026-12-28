@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency: tally
 jobs:
   tally:
@@ -25,3 +26,7 @@ jobs:
           git add *.json
           git diff --cached --quiet || git commit -m "Update the tally"
           git push
+      # GitHub turns timers off after 60 quiet days; this keeps the timer on all year.
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/tally.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
