@@ -47,23 +47,135 @@ function addRow(cells) {
   });
 }
 
-async function load() {
-  const reply = await fetch(TALLY, { cache: "no-cache" });
-  if (!reply.ok) throw new Error(reply.status);
-  const { since, updated, passages } = await reply.json();
+function show({ since, passages }, note) {
   const flags = {};
   for (const { flag, direction } of passages) {
     flags[flag] ??= { arriving: 0, departing: 0 };
     flags[flag][direction]++;
   }
+  document.getElementById("flags").replaceChildren();
   Object.entries(flags)
     .map(([flag, n]) => [country(flag), n.arriving, n.departing, n.arriving + n.departing])
     .sort((a, b) => b[3] - a[3] || a[0].localeCompare(b[0]))
     .forEach(addRow);
   document.getElementById("about").textContent =
-    `Ships under every flag but the United States that have passed beneath the Verrazzano since ${day(since)}. ` +
-    `Last checked ${minute(updated)}, New York time.`;
+    `Ships under every flag but the United States that have passed beneath the Verrazzano since ${day(since)}. ${note}`;
   document.getElementById("tables").hidden = false;
+}
+
+// ---- Catching up ----------------------------------------------------------
+// The saved count can be hours old, so the page asks the ship feed what has passed since.
+// These are the same rules as in tally.py, which saves the count for good.
+const SERVER = "https://ais.openwaters.io/v1";
+const HARBOR = "40.0,-74.5,41.0,-73.2";            // south, west, north, east
+const BRIDGE = [40.6040, -74.0543, 40.6094, -74.0363];   // west tower, then east tower
+const AMERICAN = ["US", "PR", "VI", "GU", "AS", "MP"];
+const CLEAR = 300, MARGIN = 500, STILL = 500;      // metres
+const MINUTE = 60000, HOUR = 60 * MINUTE;
+
+function metres(a, b) {
+  return Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111120;
+}
+
+// Metres north of the bridge, metres along it from the west tower, and its length.
+function fromBridge(lat, lon) {
+  const [south, west, north, east] = BRIDGE;
+  const across = 111120 * Math.cos(south * Math.PI / 180);
+  const bx = (east - west) * across, by = (north - south) * 111120;
+  const x = (lon - west) * across, y = (lat - south) * 111120;
+  const length = Math.hypot(bx, by);
+  return [(bx * y - by * x) / length, (bx * x + by * y) / length, length];
+}
+
+// Each time a ship went under the bridge. fixes: [time, lat, lon], oldest first.
+function findPassages(fixes) {
+  const found = [];
+  let side, crossing, before;
+  for (const [time, lat, lon] of fixes) {
+    const [north, along, length] = fromBridge(lat, lon);
+    if (before) {
+      const [then, north0, along0] = before;
+      if (time - then > 2 * HOUR) side = crossing = undefined;
+      else if ((north0 > 0) !== (north > 0)) {
+        const share = north0 / (north0 - north);
+        const place = along0 + share * (along - along0);
+        const under = place >= -MARGIN && place <= length + MARGIN;
+        crossing = under ? then + share * (time - then) : undefined;
+        if (!under) side = undefined;              // it went round by another channel
+      }
+    }
+    if (Math.abs(north) > CLEAR) {
+      const now = north > 0 ? "north" : "south";
+      if (side && side !== now && crossing) {
+        found.push({ time: crossing, direction: now === "north" ? "arriving" : "departing" });
+      }
+      side = now;
+    }
+    before = [time, north, along];
+  }
+  return found;
+}
+
+async function ask(path) {
+  for (const wait of [3000, 10000, 0]) {
+    const reply = await fetch(SERVER + path);
+    if (reply.ok) return reply.json();
+    if (reply.status === 404) return null;
+    if (!wait) throw new Error(`the ship feed answered ${reply.status}`);
+    await new Promise(done => setTimeout(done, wait));
+  }
+}
+
+async function catchUp(tally) {
+  const look = new Map();                          // ships to look at -> { from, flag }
+  for (const [mmsi, ship] of Object.entries(tally.ships)) {
+    const checked = Date.parse(ship.checked);
+    if (checked < Date.parse(ship.seen) + 3 * HOUR) look.set(mmsi, { from: checked, flag: ship.flag });
+  }
+  for (const { geometry, properties: { mmsi, kind, flag } } of (await ask(`/vessels?bbox=${HARBOR}`)).features) {
+    if (kind !== "vessel" || !flag || AMERICAN.includes(flag)) continue;
+    const [lon, lat] = geometry.coordinates;
+    const known = tally.ships[mmsi];
+    if (known?.at && metres(known.at, [lat, lon]) < STILL) look.delete(String(mmsi));
+    else look.set(String(mmsi), { from: Date.parse(known?.checked ?? tally.updated), flag });
+  }
+
+  const queue = [...look], passages = [...tally.passages];
+  let missed = 0;
+  async function work() {
+    for (let next; (next = queue.shift());) {
+      const [mmsi, { from, flag }] = next;
+      const start = new Date(Math.max(from - 3 * HOUR, Date.parse(tally.since))).toISOString().slice(0, 19) + "Z";
+      try {
+        const track = await ask(`/vessels/${mmsi}/track?interval=1m&from=${start}`);
+        if (!track?.geometry) continue;
+        const points = track.geometry.type === "MultiLineString" ? track.geometry.coordinates.flat() : track.geometry.coordinates;
+        const fixes = track.properties.times.map((time, i) => [Date.parse(time), points[i][1], points[i][0]]);
+        for (const { time, direction } of findPassages(fixes.sort((a, b) => a[0] - b[0]))) {
+          const counted = passages.some(p => p.mmsi === mmsi && p.direction === direction
+            && Math.abs(Date.parse(p.time) - time) < 30 * MINUTE);
+          if (!counted) passages.push({ time: new Date(time).toISOString(), flag, direction, mmsi });
+        }
+      } catch (error) { missed++; console.warn("could not check ship", mmsi, error); }
+    }
+  }
+  await Promise.all([work(), work()]);             // the feed refuses many requests at once
+  return { passages, missed };
+}
+
+async function load() {
+  const reply = await fetch(TALLY, { cache: "no-cache" });
+  if (!reply.ok) throw new Error(reply.status);
+  const tally = await reply.json();
+  show(tally, "Checking for ships in the last few hours.");
+  try {
+    const { passages, missed } = await catchUp(tally);
+    show({ ...tally, passages }, missed ? "Some recent ships could not be checked."
+      : `Up to date at ${minute(Date.now())}, New York time.`);
+  } catch (error) {
+    console.warn("could not catch up", error);
+    show(tally, `Last checked ${minute(tally.updated)}, New York time.`);
+  }
 }
 load().catch(() => document.getElementById("about").textContent = "The list could not be loaded. Try again in a minute.");
 </script>

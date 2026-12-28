@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Counts the ships of other countries that pass under the Verrazzano Bridge.
 
-GitHub runs this about three times an hour (.github/workflows/tally.yml). It keeps its results in
-tally.json, on the branch named "tally", and the page at /?list shows them.
+GitHub runs this every few hours (.github/workflows/tally.yml). It keeps its results in
+tally.json, on the branch named "tally", and the page at /?list shows them,
+adding whatever has passed since. That page repeats the rules below: change both together.
 
 Usage: tally.py path/to/tally.json
 """
@@ -119,7 +120,7 @@ def update(tally, now):
             continue
         mmsi = str(about["mmsi"])
         lon, lat = feature["geometry"]["coordinates"][:2]
-        ship = ships.setdefault(mmsi, {"checked": tally["since"]})
+        ship = ships.setdefault(mmsi, {"checked": tally["updated"] or tally["since"]})
         if "at" in ship and metres(ship["at"], (lat, lon)) < STILL:
             waiting.discard(mmsi)
             ship["checked"] = stamp(now)
