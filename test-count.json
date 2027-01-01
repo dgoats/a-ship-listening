@@ -1,0 +1,1241 @@
+{
+ "since": "2026-12-26T05:00:00Z",
+ "updated": "2027-01-01T10:55:24Z",
+ "passages": [
+  {
+   "time": "2026-12-26T07:40:01Z",
+   "name": "ATLANTIC SUN",
+   "flag": "MT",
+   "direction": "arriving",
+   "mmsi": "215801000"
+  },
+  {
+   "time": "2026-12-26T08:27:21Z",
+   "name": "MSC MOMBASA",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636023024"
+  },
+  {
+   "time": "2026-12-26T08:38:09Z",
+   "name": "AMSTERDAM EXPRESS",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636093132"
+  },
+  {
+   "time": "2026-12-26T09:28:48Z",
+   "name": "GLOVIS COSMOS",
+   "flag": "KR",
+   "direction": "arriving",
+   "mmsi": "441397000"
+  },
+  {
+   "time": "2026-12-26T12:46:53Z",
+   "name": "DORTMUND EXPRESS",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636093350"
+  },
+  {
+   "time": "2026-12-26T13:00:13Z",
+   "name": "OOCL SEOUL",
+   "flag": "HK",
+   "direction": "arriving",
+   "mmsi": "477617700"
+  },
+  {
+   "time": "2026-12-26T13:22:37Z",
+   "name": "COSCO CAMELLIA",
+   "flag": "HK",
+   "direction": "arriving",
+   "mmsi": "477286300"
+  },
+  {
+   "time": "2026-12-26T13:37:10Z",
+   "name": "SPAR CORONA",
+   "flag": "NO",
+   "direction": "arriving",
+   "mmsi": "259965000"
+  },
+  {
+   "time": "2026-12-26T15:15:21Z",
+   "name": "CMA CGM ARCTIC",
+   "flag": "MT",
+   "direction": "arriving",
+   "mmsi": "229778000"
+  },
+  {
+   "time": "2026-12-26T16:37:17Z",
+   "name": "DSI ALTAIR",
+   "flag": "MH",
+   "direction": "arriving",
+   "mmsi": "538006720"
+  },
+  {
+   "time": "2026-12-26T17:44:10Z",
+   "name": "NACC NEWYORKER",
+   "flag": "PT",
+   "direction": "departing",
+   "mmsi": "255915843"
+  },
+  {
+   "time": "2026-12-26T20:35:45Z",
+   "name": "BREMEN EXPRESS",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636093156"
+  },
+  {
+   "time": "2026-12-26T21:35:38Z",
+   "name": "NORD VICTOR",
+   "flag": "PA",
+   "direction": "arriving",
+   "mmsi": "352003984"
+  },
+  {
+   "time": "2026-12-26T22:09:43Z",
+   "name": "CMA CGM ARISTOTE",
+   "flag": "MT",
+   "direction": "departing",
+   "mmsi": "215146000"
+  },
+  {
+   "time": "2026-12-26T23:54:08Z",
+   "name": "SEABOARD VENTURE",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636025683"
+  },
+  {
+   "time": "2026-12-27T00:18:48Z",
+   "name": "KOWLOON",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636018018"
+  },
+  {
+   "time": "2026-12-27T00:23:27Z",
+   "name": "PYXIS LEADER",
+   "flag": "PA",
+   "direction": "arriving",
+   "mmsi": "354591000"
+  },
+  {
+   "time": "2026-12-27T00:42:35Z",
+   "name": "DSI ALTAIR",
+   "flag": "MH",
+   "direction": "departing",
+   "mmsi": "538006720"
+  },
+  {
+   "time": "2026-12-27T01:00:40Z",
+   "name": "YASA LEOPARD",
+   "flag": "MH",
+   "direction": "departing",
+   "mmsi": "538011743"
+  },
+  {
+   "time": "2026-12-27T05:03:06Z",
+   "name": "NORD VICTOR",
+   "flag": "PA",
+   "direction": "departing",
+   "mmsi": "352003984"
+  },
+  {
+   "time": "2026-12-27T05:30:49Z",
+   "name": "SEA PANTHER",
+   "flag": "GR",
+   "direction": "arriving",
+   "mmsi": "241618000"
+  },
+  {
+   "time": "2026-12-27T08:36:22Z",
+   "name": "AMSTERDAM EXPRESS",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636093132"
+  },
+  {
+   "time": "2026-12-27T08:46:07Z",
+   "name": "MAERSK TAURUS",
+   "flag": "SG",
+   "direction": "arriving",
+   "mmsi": "565762000"
+  },
+  {
+   "time": "2026-12-27T08:50:57Z",
+   "name": "GLOVIS COSMOS",
+   "flag": "KR",
+   "direction": "departing",
+   "mmsi": "441397000"
+  },
+  {
+   "time": "2026-12-27T09:41:10Z",
+   "name": "HOEGH SHANGHAI",
+   "flag": "NO",
+   "direction": "arriving",
+   "mmsi": "258758000"
+  },
+  {
+   "time": "2026-12-27T10:16:23Z",
+   "name": "ODYSSEY OF THE SEAS",
+   "flag": "BS",
+   "direction": "arriving",
+   "mmsi": "311000912"
+  },
+  {
+   "time": "2026-12-27T10:19:58Z",
+   "name": "BBC FUJI",
+   "flag": "AG",
+   "direction": "departing",
+   "mmsi": "304053000"
+  },
+  {
+   "time": "2026-12-27T13:52:57Z",
+   "name": "ARENDAL",
+   "flag": "PA",
+   "direction": "arriving",
+   "mmsi": "370297000"
+  },
+  {
+   "time": "2026-12-27T14:24:42Z",
+   "name": "MSC AGAMEMNON VIII",
+   "flag": "PT",
+   "direction": "arriving",
+   "mmsi": "255803260"
+  },
+  {
+   "time": "2026-12-27T16:14:40Z",
+   "name": "HSL NIKE",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636017045"
+  },
+  {
+   "time": "2026-12-27T17:01:55Z",
+   "name": "ASOPOS",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636012767"
+  },
+  {
+   "time": "2026-12-27T20:10:09Z",
+   "name": "ODYSSEY OF THE SEAS",
+   "flag": "BS",
+   "direction": "departing",
+   "mmsi": "311000912"
+  },
+  {
+   "time": "2026-12-27T21:48:21Z",
+   "name": "ATLANTIC SUN",
+   "flag": "MT",
+   "direction": "departing",
+   "mmsi": "215801000"
+  },
+  {
+   "time": "2026-12-27T23:33:23Z",
+   "name": "RDO CONCORD",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636092919"
+  },
+  {
+   "time": "2026-12-27T23:36:02Z",
+   "name": "WAN HAI A10",
+   "flag": "SG",
+   "direction": "departing",
+   "mmsi": "563187400"
+  },
+  {
+   "time": "2026-12-28T00:13:13Z",
+   "name": "PYXIS LEADER",
+   "flag": "PA",
+   "direction": "departing",
+   "mmsi": "354591000"
+  },
+  {
+   "time": "2026-12-28T02:06:59Z",
+   "name": "SFL SABINE",
+   "flag": "MH",
+   "direction": "arriving",
+   "mmsi": "538007465"
+  },
+  {
+   "time": "2026-12-28T02:25:26Z",
+   "name": "SEA PANTHER",
+   "flag": "GR",
+   "direction": "departing",
+   "mmsi": "241618000"
+  },
+  {
+   "time": "2026-12-28T03:02:52Z",
+   "name": "SOCRATES",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636013615"
+  },
+  {
+   "time": "2026-12-28T03:48:05Z",
+   "name": "BRAVERY ACE",
+   "flag": "PA",
+   "direction": "arriving",
+   "mmsi": "357961000"
+  },
+  {
+   "time": "2026-12-28T04:06:55Z",
+   "name": "HOEGH SHANGHAI",
+   "flag": "NO",
+   "direction": "departing",
+   "mmsi": "258758000"
+  },
+  {
+   "time": "2026-12-28T05:08:53Z",
+   "name": "OOCL SEOUL",
+   "flag": "HK",
+   "direction": "departing",
+   "mmsi": "477617700"
+  },
+  {
+   "time": "2026-12-28T05:53:27Z",
+   "name": "GEIYO K",
+   "flag": "MH",
+   "direction": "departing",
+   "mmsi": "538006748"
+  },
+  {
+   "time": "2026-12-28T06:23:03Z",
+   "name": "KAAN KALKAVAN",
+   "flag": "TR",
+   "direction": "arriving",
+   "mmsi": "271043028"
+  },
+  {
+   "time": "2026-12-28T07:09:51Z",
+   "name": "ONE HAMMERSMITH",
+   "flag": "PA",
+   "direction": "departing",
+   "mmsi": "354839000"
+  },
+  {
+   "time": "2026-12-28T08:51:24Z",
+   "name": "MSC MOMBASA",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636023024"
+  },
+  {
+   "time": "2026-12-28T09:34:41Z",
+   "name": "CMA CGM KAILAS",
+   "flag": "PA",
+   "direction": "arriving",
+   "mmsi": "371866000"
+  },
+  {
+   "time": "2026-12-28T09:50:50Z",
+   "name": "OOCL GUANGZHOU",
+   "flag": "HK",
+   "direction": "arriving",
+   "mmsi": "477738700"
+  },
+  {
+   "time": "2026-12-28T10:06:30Z",
+   "name": "HSL NIKE",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636017045"
+  },
+  {
+   "time": "2026-12-29T08:09:43Z",
+   "name": "BBC PEARL",
+   "flag": "AG",
+   "direction": "arriving",
+   "mmsi": "305855000"
+  },
+  {
+   "time": "2026-12-29T09:14:07Z",
+   "name": "MSC AGAMEMNON VIII",
+   "flag": "PT",
+   "direction": "departing",
+   "mmsi": "255803260"
+  },
+  {
+   "time": "2026-12-29T09:35:27Z",
+   "name": "MSC PANTERA",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636024390"
+  },
+  {
+   "time": "2026-12-29T09:44:26Z",
+   "name": "BOX ENDURANCE",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636016502"
+  },
+  {
+   "time": "2026-12-29T09:59:20Z",
+   "name": "BREMEN EXPRESS",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636093156"
+  },
+  {
+   "time": "2026-12-29T10:52:44Z",
+   "name": "MAERSK FREEPORT",
+   "flag": "PA",
+   "direction": "arriving",
+   "mmsi": "352004280"
+  },
+  {
+   "time": "2026-12-29T11:05:57Z",
+   "name": "DORTMUND EXPRESS",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636093350"
+  },
+  {
+   "time": "2026-12-29T11:42:58Z",
+   "name": "STOLT ORCA",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636021910"
+  },
+  {
+   "time": "2026-12-29T12:10:32Z",
+   "name": "COSCO CAMELLIA",
+   "flag": "HK",
+   "direction": "departing",
+   "mmsi": "477286300"
+  },
+  {
+   "time": "2026-12-29T13:06:59Z",
+   "name": "RDO CONCORD",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636092919"
+  },
+  {
+   "time": "2026-12-29T13:42:47Z",
+   "name": "MAERSK TAURUS",
+   "flag": "SG",
+   "direction": "departing",
+   "mmsi": "565762000"
+  },
+  {
+   "time": "2026-12-29T14:14:17Z",
+   "name": "HIGH LOYALTY",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636022904"
+  },
+  {
+   "time": "2026-12-29T14:29:32Z",
+   "name": "MSC JULIANA III",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636016851"
+  },
+  {
+   "time": "2026-12-29T15:00:38Z",
+   "name": "EVER MAST",
+   "flag": "SG",
+   "direction": "arriving",
+   "mmsi": "563226700"
+  },
+  {
+   "time": "2026-12-29T15:12:52Z",
+   "name": "ZURICH EXPRESS",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636093175"
+  },
+  {
+   "time": "2026-12-29T15:42:57Z",
+   "name": "PAQUETA ISLAND",
+   "flag": "SG",
+   "direction": "arriving",
+   "mmsi": "563323200"
+  },
+  {
+   "time": "2026-12-29T16:10:49Z",
+   "name": "HAFNIA BERING",
+   "flag": "SG",
+   "direction": "departing",
+   "mmsi": "566255000"
+  },
+  {
+   "time": "2026-12-29T16:21:15Z",
+   "name": "MSC TOGO",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636024737"
+  },
+  {
+   "time": "2026-12-29T16:58:34Z",
+   "name": "MAERSK SEVILLE",
+   "flag": "SG",
+   "direction": "arriving",
+   "mmsi": "563000700"
+  },
+  {
+   "time": "2026-12-29T17:42:36Z",
+   "name": "OOCL EGYPT",
+   "flag": "HK",
+   "direction": "arriving",
+   "mmsi": "477832500"
+  },
+  {
+   "time": "2026-12-29T19:05:32Z",
+   "name": "HYUNDAI EARTH",
+   "flag": "GB",
+   "direction": "arriving",
+   "mmsi": "232024772"
+  },
+  {
+   "time": "2026-12-29T19:28:51Z",
+   "name": "CMA CGM ARCTIC",
+   "flag": "MT",
+   "direction": "departing",
+   "mmsi": "229778000"
+  },
+  {
+   "time": "2026-12-29T20:18:56Z",
+   "name": "MSC ODESSA V",
+   "flag": "PT",
+   "direction": "arriving",
+   "mmsi": "255805661"
+  },
+  {
+   "time": "2026-12-29T22:04:37Z",
+   "name": "KAAN KALKAVAN",
+   "flag": "TR",
+   "direction": "departing",
+   "mmsi": "271043028"
+  },
+  {
+   "time": "2026-12-29T22:45:33Z",
+   "name": "ANDESBORG",
+   "flag": "NL",
+   "direction": "arriving",
+   "mmsi": "246797000"
+  },
+  {
+   "time": "2026-12-29T23:06:37Z",
+   "name": "HANNA BULKER",
+   "flag": "MH",
+   "direction": "departing",
+   "mmsi": "538012253"
+  },
+  {
+   "time": "2026-12-30T02:19:16Z",
+   "name": "INDIANA HIGHWAY",
+   "flag": "JP",
+   "direction": "arriving",
+   "mmsi": "432433000"
+  },
+  {
+   "time": "2026-12-30T03:31:54Z",
+   "name": "BRAVERY ACE",
+   "flag": "PA",
+   "direction": "departing",
+   "mmsi": "357961000"
+  },
+  {
+   "time": "2026-12-30T05:21:23Z",
+   "name": "MAERSK FREEPORT",
+   "flag": "PA",
+   "direction": "departing",
+   "mmsi": "352004280"
+  },
+  {
+   "time": "2026-12-30T06:37:34Z",
+   "name": "OOCL GUANGZHOU",
+   "flag": "HK",
+   "direction": "departing",
+   "mmsi": "477738700"
+  },
+  {
+   "time": "2026-12-30T08:24:12Z",
+   "name": "DSI ALTAIR",
+   "flag": "MH",
+   "direction": "arriving",
+   "mmsi": "538006720"
+  },
+  {
+   "time": "2026-12-30T08:42:23Z",
+   "name": "CCNI ARAUCO",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636092897"
+  },
+  {
+   "time": "2026-12-30T09:31:15Z",
+   "name": "MORNING CAROLINE",
+   "flag": "KR",
+   "direction": "arriving",
+   "mmsi": "441184000"
+  },
+  {
+   "time": "2026-12-30T09:42:31Z",
+   "name": "ZIM IBERIA",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636020648"
+  },
+  {
+   "time": "2026-12-30T10:05:10Z",
+   "name": "MSC JULIANA III",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636016851"
+  },
+  {
+   "time": "2026-12-30T10:43:56Z",
+   "name": "KLEVEN",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636018912"
+  },
+  {
+   "time": "2026-12-30T13:02:18Z",
+   "name": "CMA CGM KAILAS",
+   "flag": "PA",
+   "direction": "departing",
+   "mmsi": "371866000"
+  },
+  {
+   "time": "2026-12-30T13:35:42Z",
+   "name": "CMA CGM RED",
+   "flag": "MT",
+   "direction": "arriving",
+   "mmsi": "249200000"
+  },
+  {
+   "time": "2026-12-30T13:44:31Z",
+   "name": "SEABOARD VIKING",
+   "flag": "LR",
+   "direction": "arriving",
+   "mmsi": "636025463"
+  },
+  {
+   "time": "2026-12-30T16:16:35Z",
+   "name": "SEA PANTHER",
+   "flag": "GR",
+   "direction": "arriving",
+   "mmsi": "241618000"
+  },
+  {
+   "time": "2026-12-30T16:52:01Z",
+   "name": "ANDESBORG",
+   "flag": "NL",
+   "direction": "departing",
+   "mmsi": "246797000"
+  },
+  {
+   "time": "2026-12-30T20:51:58Z",
+   "name": "MORNING CAROLINE",
+   "flag": "KR",
+   "direction": "departing",
+   "mmsi": "441184000"
+  },
+  {
+   "time": "2026-12-30T22:00:49Z",
+   "name": "SPAR CORONA",
+   "flag": "NO",
+   "direction": "departing",
+   "mmsi": "259965000"
+  },
+  {
+   "time": "2026-12-30T22:39:08Z",
+   "name": "ZIM SAMMY OFER",
+   "flag": "SG",
+   "direction": "arriving",
+   "mmsi": "563293600"
+  },
+  {
+   "time": "2026-12-30T22:46:40Z",
+   "name": "MSC PANTERA",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636024390"
+  },
+  {
+   "time": "2026-12-31T02:20:32Z",
+   "name": "ARENDAL",
+   "flag": "PA",
+   "direction": "arriving",
+   "mmsi": "370297000"
+  },
+  {
+   "time": "2026-12-31T03:05:11Z",
+   "name": "BOX ENDURANCE",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636016502"
+  },
+  {
+   "time": "2026-12-31T05:05:22Z",
+   "name": "CMA CGM RED",
+   "flag": "MT",
+   "direction": "departing",
+   "mmsi": "249200000"
+  },
+  {
+   "time": "2026-12-31T05:49:30Z",
+   "name": "NEXUS VICTORIA",
+   "flag": "GB",
+   "direction": "arriving",
+   "mmsi": "235108514"
+  },
+  {
+   "time": "2026-12-31T06:56:20Z",
+   "name": "ZIM IBERIA",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636020648"
+  },
+  {
+   "time": "2026-12-31T07:18:16Z",
+   "name": "SOCRATES",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636013615"
+  },
+  {
+   "time": "2026-12-31T11:05:13Z",
+   "name": "KLEVEN",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636018912"
+  },
+  {
+   "time": "2026-12-31T12:03:36Z",
+   "name": "MSC ODESSA V",
+   "flag": "PT",
+   "direction": "departing",
+   "mmsi": "255805661"
+  },
+  {
+   "time": "2026-12-31T12:51:20Z",
+   "name": "SEABOARD VIKING",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636025463"
+  },
+  {
+   "time": "2026-12-31T13:46:34Z",
+   "name": "ZURICH EXPRESS",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636093175"
+  },
+  {
+   "time": "2026-12-31T14:53:05Z",
+   "name": "EVER MAST",
+   "flag": "SG",
+   "direction": "departing",
+   "mmsi": "563226700"
+  },
+  {
+   "time": "2026-12-31T15:19:39Z",
+   "name": "STOLT ORCA",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636021910"
+  },
+  {
+   "time": "2026-12-31T15:33:53Z",
+   "name": "MAERSK SEVILLE",
+   "flag": "SG",
+   "direction": "departing",
+   "mmsi": "563000700"
+  },
+  {
+   "time": "2026-12-31T18:48:02Z",
+   "name": "INDIANA HIGHWAY",
+   "flag": "JP",
+   "direction": "departing",
+   "mmsi": "432433000"
+  },
+  {
+   "time": "2026-12-31T19:59:34Z",
+   "name": "CMA CGM INTEGRITY",
+   "flag": "MT",
+   "direction": "arriving",
+   "mmsi": "229464000"
+  },
+  {
+   "time": "2026-12-31T20:02:05Z",
+   "name": "ARENDAL",
+   "flag": "PA",
+   "direction": "departing",
+   "mmsi": "370297000"
+  },
+  {
+   "time": "2026-12-31T20:14:11Z",
+   "name": "MSC TOGO",
+   "flag": "LR",
+   "direction": "departing",
+   "mmsi": "636024737"
+  },
+  {
+   "time": "2027-01-01T04:47:05Z",
+   "name": "ENERGY ARIADNE",
+   "flag": "GB",
+   "direction": "arriving",
+   "mmsi": "232027158"
+  }
+ ],
+ "ships": {
+  "538008204": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "MH",
+   "name": "OLEANDER",
+   "seen": "2027-01-01T10:55:24Z",
+   "now": [
+    40.68319,
+    -74.15356
+   ],
+   "at": [
+    40.68318,
+    -74.15357
+   ],
+   "left": false
+  },
+  "441397000": {
+   "checked": "2026-12-27T16:56:02Z",
+   "flag": "KR",
+   "name": "GLOVIS COSMOS",
+   "seen": "2026-12-27T10:04:43Z",
+   "now": [
+    40.43397,
+    -73.80649
+   ],
+   "at": [
+    40.43397,
+    -73.80649
+   ]
+  },
+  "215146000": {
+   "checked": "2026-12-27T10:04:43Z",
+   "flag": "MT",
+   "name": "CMA CGM ARISTOTE",
+   "seen": "2026-12-27T02:53:20Z",
+   "now": [
+    40.0935,
+    -73.40188
+   ],
+   "at": [
+    40.0935,
+    -73.40188
+   ]
+  },
+  "538012253": {
+   "checked": "2026-12-30T03:13:04Z",
+   "flag": "MH",
+   "name": "HANNA BULKER",
+   "seen": "2026-12-29T23:49:13Z",
+   "now": [
+    40.68473,
+    -74.13946
+   ],
+   "at": [
+    40.10754,
+    -73.42493
+   ],
+   "left": false
+  },
+  "636016600": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "LR",
+   "name": "AEOLOS",
+   "seen": "2027-01-01T10:55:24Z",
+   "now": [
+    40.68277,
+    -74.0722
+   ],
+   "at": [
+    40.68283,
+    -74.07213
+   ],
+   "left": false
+  },
+  "255806358": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "PT",
+   "name": "UHL FELICITY",
+   "seen": "2027-01-01T10:55:24Z",
+   "now": [
+    40.65937,
+    -74.01753
+   ],
+   "at": [
+    40.65935,
+    -74.01752
+   ],
+   "left": false
+  },
+  "241618000": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "GR",
+   "name": "SEA PANTHER",
+   "seen": "2027-01-01T10:55:24Z",
+   "now": [
+    40.49329,
+    -73.65872
+   ],
+   "at": [
+    40.63294,
+    -74.20226
+   ],
+   "left": false
+  },
+  "309022000": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "BS",
+   "name": "SUMMIT SPIRIT",
+   "seen": "2027-01-01T10:55:24Z",
+   "now": [
+    40.48076,
+    -73.60695
+   ],
+   "at": [
+    40.48359,
+    -73.59809
+   ],
+   "left": false
+  },
+  "538006415": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "MH",
+   "name": "CROSSWAY EAGLE",
+   "seen": "2027-01-01T10:55:24Z",
+   "now": [
+    40.34097,
+    -73.44648
+   ],
+   "at": [
+    40.34091,
+    -73.44649
+   ],
+   "left": false
+  },
+  "566255000": {
+   "checked": "2026-12-29T19:40:08Z",
+   "flag": "SG",
+   "name": "HAFNIA BERING",
+   "seen": "2026-12-29T18:20:15Z",
+   "now": [
+    40.65035,
+    -74.09119
+   ],
+   "at": [
+    40.38595,
+    -73.37184
+   ],
+   "left": false
+  },
+  "310627060": {
+   "checked": "2026-12-26T23:35:36Z",
+   "flag": "BM",
+   "name": "QM2 TENDER 16",
+   "seen": "2026-12-26T20:01:38Z",
+   "now": [
+    40.68259,
+    -74.01485
+   ],
+   "at": [
+    40.68259,
+    -74.01485
+   ]
+  },
+  "354591000": {
+   "checked": "2026-12-28T08:52:42Z",
+   "flag": "PA",
+   "name": "PYXIS LEADER",
+   "seen": "2026-12-28T01:27:54Z",
+   "now": [
+    40.47348,
+    -73.88039
+   ],
+   "at": [
+    40.47348,
+    -73.88039
+   ]
+  },
+  "370297000": {
+   "checked": "2026-12-31T23:53:51Z",
+   "flag": "PA",
+   "name": "ARENDAL",
+   "seen": "2026-12-31T22:16:15Z",
+   "now": [
+    40.55842,
+    -74.23685
+   ],
+   "at": [
+    40.04823,
+    -73.83307
+   ],
+   "left": false
+  },
+  "319290400": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "KY",
+   "name": "TO LIFE L'CHAIM",
+   "seen": "2027-01-01T10:55:24Z",
+   "now": [
+    40.74705,
+    -74.00943
+   ],
+   "at": [
+    40.74691,
+    -74.00944
+   ],
+   "left": false
+  },
+  "256762000": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "MT",
+   "name": "PETEMAVERICKMITCHELL",
+   "seen": "2027-01-01T10:55:24Z",
+   "now": [
+    40.74747,
+    -74.01074
+   ],
+   "at": [
+    40.74752,
+    -74.01083
+   ],
+   "left": false
+  },
+  "371866000": {
+   "checked": "2026-12-30T17:44:44Z",
+   "flag": "PA",
+   "name": "CMA CGM KAILAS",
+   "seen": "2026-12-30T14:05:52Z",
+   "now": [
+    40.49963,
+    -73.94271
+   ],
+   "at": [
+    40.01825,
+    -73.37854
+   ],
+   "left": false
+  },
+  "563000700": {
+   "checked": "2026-12-31T19:16:12Z",
+   "flag": "SG",
+   "name": "MAERSK SEVILLE",
+   "seen": "2026-12-31T16:36:21Z",
+   "now": [
+    40.25025,
+    -73.76597
+   ],
+   "at": [
+    40.38167,
+    -73.28036
+   ],
+   "left": false
+  },
+  "563226700": {
+   "checked": "2026-12-31T18:40:49Z",
+   "flag": "SG",
+   "name": "EVER MAST",
+   "seen": "2026-12-31T16:36:21Z",
+   "left": false,
+   "at": [
+    40.11261,
+    -73.42833
+   ]
+  },
+  "636022904": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "LR",
+   "name": "HIGH LOYALTY",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.6307,
+    -74.20337
+   ]
+  },
+  "563323200": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "SG",
+   "name": "PAQUETA ISLAND",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.62487,
+    -74.05943
+   ]
+  },
+  "477832500": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "HK",
+   "name": "OOCL EGYPT",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.67859,
+    -74.14588
+   ]
+  },
+  "232024772": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "GB",
+   "name": "HYUNDAI EARTH",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.67074,
+    -74.07965
+   ]
+  },
+  "246797000": {
+   "checked": "2026-12-30T21:27:50Z",
+   "flag": "NL",
+   "name": "ANDESBORG",
+   "seen": "2026-12-30T20:45:09Z",
+   "left": false,
+   "at": [
+    40.03466,
+    -73.37187
+   ]
+  },
+  "432433000": {
+   "checked": "2026-12-31T22:22:02Z",
+   "flag": "JP",
+   "name": "INDIANA HIGHWAY",
+   "seen": "2026-12-31T22:16:15Z",
+   "left": false,
+   "at": [
+    40.13824,
+    -73.47475
+   ]
+  },
+  "538006720": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "MH",
+   "name": "DSI ALTAIR",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.63777,
+    -74.04743
+   ]
+  },
+  "636020648": {
+   "checked": "2026-12-31T17:27:41Z",
+   "flag": "LR",
+   "name": "ZIM IBERIA",
+   "seen": "2026-12-31T16:36:21Z",
+   "left": false,
+   "at": [
+    40.11795,
+    -73.83156
+   ]
+  },
+  "636018912": {
+   "checked": "2026-12-31T15:48:39Z",
+   "flag": "LR",
+   "name": "KLEVEN",
+   "seen": "2026-12-31T08:13:16Z",
+   "left": false,
+   "at": [
+    40.37758,
+    -73.25776
+   ]
+  },
+  "636092897": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "LR",
+   "name": "CCNI ARAUCO",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.66072,
+    -74.14774
+   ]
+  },
+  "441184000": {
+   "checked": "2026-12-31T00:07:17Z",
+   "flag": "KR",
+   "name": "MORNING CAROLINE",
+   "seen": "2026-12-30T20:45:09Z",
+   "left": false,
+   "at": [
+    40.19085,
+    -73.55902
+   ]
+  },
+  "636020501": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "LR",
+   "name": "MSC TIANSHAN",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.48228,
+    -73.63443
+   ]
+  },
+  "563293600": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "SG",
+   "name": "ZIM SAMMY OFER",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.67645,
+    -74.14255
+   ]
+  },
+  "235108514": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "GB",
+   "name": "NEXUS VICTORIA",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.64883,
+    -74.11159
+   ]
+  },
+  "229464000": {
+   "checked": "2027-01-01T10:55:24Z",
+   "flag": "MT",
+   "name": "CMA CGM INTEGRITY",
+   "seen": "2027-01-01T10:55:24Z",
+   "left": false,
+   "at": [
+    40.66918,
+    -74.0759
+   ]
+  },
+  "232027158": {
+   "checked": "2027-01-01T05:17:06Z",
+   "flag": "GB",
+   "name": "ENERGY ARIADNE",
+   "seen": "2027-01-01T02:58:49Z",
+   "left": false,
+   "at": [
+    40.65007,
+    -74.08657
+   ]
+  },
+  "305855000": {
+   "checked": "2027-01-01T04:30:04Z",
+   "flag": "AG",
+   "name": "BBC PEARL",
+   "seen": "2027-01-01T02:58:49Z",
+   "left": false,
+   "at": [
+    40.60772,
+    -74.04653
+   ]
+  }
+ }
+}
